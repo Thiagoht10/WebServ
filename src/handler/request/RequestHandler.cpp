@@ -1,6 +1,7 @@
 #include "ModuleInterfaces.hpp"
 #include "ServerConfig.hpp"
 #include "RouteResolver.hpp"
+#include "FileHandler.hpp"
 #include <sstream>
 #include <fstream>
 
@@ -9,6 +10,7 @@ namespace webserv
     struct  RequestHandler::Impl
     {
         ResolvedRoute   route;
+        ResourceData    data;
     };
 
     RequestHandler::RequestHandler()
@@ -25,6 +27,8 @@ namespace webserv
     {
         RouteResolver   resolver;
         HandlerResult   result;
+        FileHandler     file;
+        int status;
 
         _impl->route = resolver.resolve(request, config);
 
@@ -58,6 +62,13 @@ namespace webserv
             result.response = makeError(403, config);
             return result;
         }
+
+        status = file.handleGet(_impl->data, _impl->route);
+        if (status != 0)
+        {
+            result.state = HANDLER_ERROR;
+            result.response = makeError(status, config);
+        }
     }
 
     ResponseData    RequestHandler::makeError(int statusCode,
@@ -85,7 +96,7 @@ namespace webserv
             path = it->second;
 
             std::ifstream file(path.c_str(), file.binary);
-            if (!file.is_open())
+            if (file.is_open())
             {
                 std::ostringstream buffer;
                 buffer << file.rdbuf();
