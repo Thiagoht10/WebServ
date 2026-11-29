@@ -76,6 +76,7 @@ namespace webserv
         close(fd);
         data.body.swap(content);
         data.statusCode = 200;
+        data.contentType = getContentType(route.phisicalPath);
         return 0;
     }
 
@@ -83,12 +84,12 @@ namespace webserv
     {
         std::string pathFile = route.phisicalPath;
 
-        if (!route.route->indexFile.empty())
+        if (!route.config->indexFile.empty())
         {
             if (!pathFile.empty() && pathFile[pathFile.size() - 1] != '/')
                 pathFile += '/';
             
-            pathFile += route.route->indexFile;
+            pathFile += route.config->indexFile;
 
             ResolvedRoute routeTpm = route;
             routeTpm.phisicalPath = pathFile;
@@ -96,7 +97,7 @@ namespace webserv
             return serveFile(data, routeTpm);
         }
 
-        else if (route.route->directoryListing)
+        else if (route.config->directoryListing)
         {
             DIR* dir = opendir(route.phisicalPath.c_str());
             if (!dir)
@@ -132,16 +133,15 @@ namespace webserv
                 if (name == "." || name == "..")
                     continue;
                 
-                std::string link = route.path;
+                std::string link = encodePath(route.path);
 
                 if (!link.empty() && link[link.size() - 1] != '/')
                     link += '/';
 
-                link += entry->d_name;
+                link += encodeUrlSegment(name);
 
-                list << "<li><a href=\"" << link << "\">"
-                    << entry->d_name
-                    << "</a></li>";
+                list << "<li><a href=\"" << scapeHtml(link) << "\">"
+                    << scapeHtml(name) << "</a></li>";
             }
 
             list << "</ul>";
@@ -154,6 +154,123 @@ namespace webserv
             return 403;
             
         return 0;
+    }
+
+    std::string FileHandler::encodeUrlSegment(const std::string& name)
+    {
+        std::string result;
+        const char* hex = "0123456789ABCDEF";
+
+        for (size_t i = 0; i < name.size(); i++)
+        {
+            unsigned char c = static_cast<unsigned char>(name[i]);
+
+            if ((c >= '0' && c <= '9')
+                || (c >= 'a' && c <= 'z')
+                || (c >= 'A' && c <= 'Z')
+                || c == '.' || c == '-' || c == '_' || c == '~')
+            {
+                result += name[i];
+            }
+
+            else
+            {
+                unsigned char byte = static_cast<unsigned char>(name[i]);
+
+                result += '%';
+                result += hex[byte / 16];
+                result += hex[byte % 16];
+            }
+        }
+        
+        return result;
+    }
+
+    std::string FileHandler::encodePath(const std::string& path)
+    {
+        std::string result;
+        std::string segment;
+        
+        for (size_t i = 0; i < path.size(); i++)
+        {
+            if (path[i] != '/')
+                segment += path[i];
+            
+            else
+            {
+                result += encodeUrlSegment(segment);
+                result += '/';
+                segment.clear();
+            }
+        }
+        
+        result += encodeUrlSegment(segment);
+        return result;
+    }
+
+    std::string FileHandler::scapeHtml(const std::string& name)
+    {
+        std::string result;
+
+        for (size_t i = 0; i < name.size(); i++)
+        {
+            if (name[i] == '&')
+                result += "&amp;";
+            else if (name[i] == '<')
+                result += "&lt;";
+            else if (name[i] == '>')
+                result += "&gt;";
+            else if (name[i] == '"')
+                result += "&quot;";
+            else if (name[i] == '\'')
+                result += "&#39;";
+            else
+                result += name[i];
+        }
+
+        return result;
+    }
+
+    std::string FileHandler::getContentType(const std::string& path)
+    {
+        std::string result;
+        std::string extension;
+        size_t dot;
+        size_t slash;
+
+        struct MimeType
+        {
+            const char* extension;
+            const char* contentType;
+        };
+
+        const MimeType types[] = {
+            {".html", "text/html"},
+            {".htm",  "text/html"},
+            {".css",  "text/css"},
+            {".js",   "text/javascript"},
+            {".png",  "image/png"},
+            {".jpg",  "image/jpeg"},
+            {".jpeg", "image/jpeg"}
+        };
+
+        dot = path.find_last_of('.');
+        slash = path.find_last_of('/');
+
+        if (dot == path.npos || (slash != path.npos && dot < slash))
+            return "application/octet-stream";
+
+        extension = path.substr(dot);
+
+        size_t count = sizeof(types) / sizeof(types[0]);
+
+        for (size_t i = 0; i < count; ++i)
+        {
+            if (extension == types[i].extension)
+                return types[i].contentType;
+        }
+
+        return "application/octet-stream";
     }
 
     std::string FileHandler::mountHtml(std::string list)
@@ -183,5 +300,16 @@ namespace webserv
             return serveDirectory(data, route);
 
         return 0;
+    }
+
+    int FileHandler::selectMethod(ResourceData& data, const ResolvedRoute& route,
+        const HttpRequest& request)
+    {
+        if (request.method == "GET")
+            return handleGet(data, route);
+        /* else if (request.method == "POST")
+            return handlePost(data, route);
+        else if (request.method == "DELETE")
+            return handleDelete(data, route); */
     }
 }

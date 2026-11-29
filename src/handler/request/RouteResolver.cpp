@@ -1,6 +1,20 @@
 #include "RouteResolver.hpp"
 #include <sstream>
 
+namespace
+{
+    int hexaValue(char c)
+    {
+        if (c >= '0' && c <= '9')
+            return c - '0';
+        else if (c >= 'a' && c <= 'f')
+            return c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F')
+            return c - 'A' + 10;
+        return -1;
+    }
+}
+
 namespace webserv
 {
     struct RouteResolver::Impl
@@ -22,16 +36,23 @@ namespace webserv
             const ServerConfig& config)
     {
         ResolvedRoute route;
+        int status = 0;
 
-        extractPathQuery(request);
+        status = extractPathQuery(request);
+        if (status != 0)
+        {
+            route.httpStatus = status;
+            return route;
+        }
         route = selectRoute(config);
 
         return route;
     }
 
-    void    RouteResolver::extractPathQuery(const HttpRequest& request)
+    int    RouteResolver::extractPathQuery(const HttpRequest& request)
     {
         std::string target;
+        std::string tmpPath;
         size_t      pos;
 
         target = request.target;
@@ -39,16 +60,53 @@ namespace webserv
         pos = target.find('?');
         if (pos == std::string::npos)
         {
-            _impl->path = target;
+            tmpPath = target;
             _impl->query.clear();
         }
         else
         {
-            _impl->path = target.substr(0, pos);
+            tmpPath = target.substr(0, pos);            
             _impl->query = target.substr(pos + 1);
         }
 
-        return;
+        return decodePath(tmpPath, _impl->path);
+    }
+
+    int RouteResolver::decodePath(const std::string& encoded, std::string& decoded)
+    {
+        std::string result;
+
+        for (size_t i = 0; i < encoded.size(); i++)
+        {
+            if (encoded[i] != '%')
+            {
+                if (encoded[i] == '\0')
+                    return 400;
+                
+                result += encoded[i];
+                continue;
+            }
+
+            if (encoded.size() - i < 3)
+                return 400;
+
+            int high = hexaValue(encoded[i + 1]);
+            int low = hexaValue(encoded[i + 2]);
+
+            if (high == -1 || low == -1)
+                return 400;
+
+            int byte = high * 16 + low;
+
+            if (byte == 0 || byte == '/')
+                return 400;
+
+            result += static_cast<char>(byte);
+            i += 2;
+        }
+
+        decoded.swap(result);
+        return 0;
     }
 
     ResolvedRoute    RouteResolver::selectRoute(const ServerConfig& config)
@@ -78,12 +136,12 @@ namespace webserv
 
             if (matches && prefix.size() > longest)
             {
-                route.route = &config.routes[i];
+                route.config = &config.routes[i];
                 longest = prefix.size();
             }
         }
 
-        if (route.route == NULL)
+        if (route.config == NULL)
             route.httpStatus = 404;
 
         return route;                
@@ -96,13 +154,13 @@ namespace webserv
 
         result.state = HANDLER_READY;
 
-        result.response.statusCode = route.route->redirectStatus;
+        result.response.statusCode = route.config->redirectStatus;
         result.response.body.clear();
         result.response.closeConnection = !request.keepAlive;
 
         HttpHeader header;
         header.name = "Location";
-        header.value = route.route->redirectTarget;
+        header.value = route.config->redirectTarget;
 
         result.response.headers.push_back(header);
 
@@ -112,7 +170,7 @@ namespace webserv
     bool    RouteResolver::verifyAllowedMethods(const ResolvedRoute& route,
             const HttpRequest& request)
     {
-        std::vector<std::string> methods = route.route->allowedMethods;
+        std::vector<std::string> methods = route.config->allowedMethods;
 
         for (size_t i = 0; i < methods.size(); i++)
         {
@@ -129,12 +187,12 @@ namespace webserv
 
         stream << "\"";
 
-        for (size_t i = 0; i < route.route->allowedMethods.size(); i++)
+        for (size_t i = 0; i < route.config->allowedMethods.size(); i++)
         {
             if (i != 0)
                 stream << ",";
 
-            stream << route.route->allowedMethods[i];
+            stream << route.config->allowedMethods[i];
         }
 
         stream << "\"";
@@ -144,20 +202,31 @@ namespace webserv
 
     void    RouteResolver::resolvePhisicalPath(ResolvedRoute& route)
     {
-        if (!verifyAddressSegments(route.path))
+        std::string pathWithoutPrefix;
+
+        pathWithoutPrefix = route.path.substr(route.config->path.size());
+
+        if (!verifyAddressSegments(pathWithoutPrefix))
         {
             route.phisicalPath.clear();
             route.httpStatus = 403;
             return;
         }
 
-        route.phisicalPath = route.route->root + route.path;
+        if (!pathWithoutPrefix.empty()
+                &&pathWithoutPrefix[0] != '/'
+                && route.config->root[route.config->root.size() - 1] != '/')
+        {
+            pathWithoutPrefix.insert(pathWithoutPrefix.begin(), '/');
+        }
+        
+        route.phisicalPath = route.config->root + pathWithoutPrefix;
         return;
     }
 
     bool    RouteResolver::verifyAddressSegments(const std::string& path)
     {
-        std::istringstream stream (path);
+        std::istringstream stream(path);
         std::vector<std::string> pathElements;
         std::string element;
 

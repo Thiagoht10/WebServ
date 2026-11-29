@@ -11,6 +11,7 @@ namespace webserv
     {
         int statusCode;
         std::string body;
+        std::string contentType;
         bool closeConection;
 
         ResourceData() 
@@ -26,13 +27,20 @@ namespace webserv
         int     verifyResource(const std::string& path, struct stat& info);
         int     serveFile(ResourceData& data, const ResolvedRoute& route);
         int     serveDirectory(ResourceData& data, const ResolvedRoute& route);
+        std::string encodeUrlSegment(const std::string& name);
+        std::string encodePath(const std::string& path);
+        std::string scapeHtml(const std::string& name);
+        std::string getContentType(const std::string& path);
         std::string mountHtml(std::string list);
+
+        int handleGet(ResourceData& data, const ResolvedRoute& route);
 
     public:
         FileHandler();
         ~FileHandler();
 
-        int handleGet(ResourceData& data, const ResolvedRoute& route);
+        int selectMethod(ResourceData& data, const ResolvedRoute& route,
+            const HttpRequest& request);
     };
     
 }

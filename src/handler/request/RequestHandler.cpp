@@ -39,7 +39,7 @@ namespace webserv
             return result;
         }
 
-        if (_impl->route.route->redirectStatus != 0)
+        if (_impl->route.config->redirectStatus != 0)
             return resolver.redirect(_impl->route, request);
 
         if (!resolver.verifyAllowedMethods(_impl->route, request))
@@ -63,12 +63,25 @@ namespace webserv
             return result;
         }
 
-        status = file.handleGet(_impl->data, _impl->route);
+        status = file.selectMethod(_impl->data, _impl->route, request);
         if (status != 0)
         {
             result.state = HANDLER_ERROR;
             result.response = makeError(status, config);
+            return result;
         }
+
+        HttpHeader header;
+        header.name = "Content-Type";
+        header.value = _impl->data.contentType;
+
+        result.state = HANDLER_READY;
+        result.response.statusCode = _impl->data.statusCode;
+        result.response.body = _impl->data.body;
+        result.response.closeConnection = !request.keepAlive || _impl->data.closeConection;
+        result.response.headers.push_back(header);
+
+        return result;
     }
 
     ResponseData    RequestHandler::makeError(int statusCode,

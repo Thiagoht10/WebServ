@@ -13,11 +13,11 @@ namespace webserv
         std::string path;
         std::string query;
         std::string phisicalPath;
-        const RouteConfig* route;
+        const RouteConfig* config;
         int httpStatus;
 
         ResolvedRoute()
-            : route(NULL), httpStatus(0) {}
+            : config(NULL), httpStatus(0) {}
     };
     
     class RouteResolver
@@ -26,7 +26,8 @@ namespace webserv
         struct  Impl;
         Impl*   _impl;
 
-        void    extractPathQuery(const HttpRequest& request);
+        int     extractPathQuery(const HttpRequest& request);
+        int     decodePath(const std::string& encoded, std::string& decoded);
         ResolvedRoute   selectRoute(const ServerConfig& config);
         bool    verifyAddressSegments(const std::string& path);
 
