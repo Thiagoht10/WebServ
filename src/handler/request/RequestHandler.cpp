@@ -129,4 +129,10 @@ namespace webserv
 
         return response;
     }
+
+    void    RequestHandler::reset()
+    {
+        _impl->route = ResolvedRoute();
+        _impl->data = ResourceData();
+    }
 }
