@@ -300,8 +300,7 @@ namespace webserv
         CLIENT_READING_REQUEST,
         CLIENT_PROCESSING_REQUEST,
         CLIENT_WAITING_CGI,
-        CLIENT_WRITING_RESPONSE,
-        CLIENT_CLOSING
+        CLIENT_WRITING_RESPONSE
     };
 
     // PARTICIPANTE 1. Uma instancia por ligacao; inicializar via construtor.
