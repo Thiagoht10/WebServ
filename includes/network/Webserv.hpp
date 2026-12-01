@@ -6,6 +6,7 @@
 #include "CGISocket.hpp"
 #include "ClientSocket.hpp"
 #include "ListeningSocket.hpp"
+#include "helpersAuto.hpp"
 #include <vector>
 #include <set>
 #include <iostream>

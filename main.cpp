@@ -32,16 +32,17 @@ int main(int argc, char *argv[])
 
 void main_loop(webserv::Webserv &data)
 {
+    static struct epoll_event events[10];
+    webserv::ASocket* socket;
+    int n;
+
     try
     {
-        static struct epoll_event events[10];
-        int n;
-
         if ((n = epoll_wait(data.epollfd, events, 10, -1)) == -1)
             throw std::runtime_error("Epoll_wait error: " + std::string(strerror(errno)));
         for (int i = 0; i < n; i++)
         {
-            webserv::ASocket* socket = static_cast<webserv::ASocket*>(events[i].data.ptr);
+            socket = static_cast<webserv::ASocket*>(events[i].data.ptr);
             socket->handleEvent(data, events[i].events);
         }
     }
@@ -51,3 +52,4 @@ void main_loop(webserv::Webserv &data)
         // throw std::runtime_error("Main Loop Error: " + std::string(e.what())); //interrupts
     }
 }
+

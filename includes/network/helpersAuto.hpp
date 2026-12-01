@@ -1,7 +1,6 @@
 #ifndef HELPERSAUTO_HPP
 # define HELPERSAUTO_HPP
 
-#include "ASocket.hpp"
 #include <netdb.h>
 
 namespace webserv
@@ -20,6 +19,7 @@ namespace webserv
         AutoFd & operator=(const AutoFd &);
     };
 
+    class ASocket;
     class AutoSocketPtr
     {
     public:
