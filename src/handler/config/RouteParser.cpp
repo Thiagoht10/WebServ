@@ -106,10 +106,16 @@ namespace webserv
         input.expect("allowed_methods");
 
         if (!route.allowedMethods.empty())
-            throwExpect(input.peek(), "allowed_methods: directive already defined in this location block");
+        {
+            throwExpect(input.peek(), 
+                "allowed_methods: directive already defined in this location block");
+        }
 
         if (input.peek().value == ";")
-            throwExpect(input.peek(), "allowed_methods: expected one or more methods (GET, POST, DELETE)");
+        {
+            throwExpect(input.peek(), 
+                "allowed_methods: expected one or more methods (GET, POST, DELETE)");
+        }
         
         while(input.peek().value != ";")
         {
@@ -126,7 +132,10 @@ namespace webserv
                 tmp.push_back(token.value);
             }
             else
-                throwExpect(token, "allowed_methods: expected one or more methods (GET, POST, DELETE)");
+            {
+                throwExpect(token, 
+                    "allowed_methods: expected one or more methods (GET, POST, DELETE)");
+            }
         }
 
         input.expect(";");

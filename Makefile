@@ -1,6 +1,6 @@
 CXX = c++
 
-FLAGS = -Wall -Werror -Wextra
+FLAGS = -Wall -Werror -Wextra -std=c++98
 
 INCLUDE = $(addprefix -I,$(shell find includes -type d))
 
@@ -15,6 +15,9 @@ src/Webserv.cpp \
 src/network/ASocket.cpp src/network/CGISocket.cpp \
 src/network/ClientSocket.cpp src/network/ListeningSocket.cpp \
 src/network/helpersAuto.cpp
+src/handler/request/RequestHandler.cpp \
+src/handler/request/RouteResolver.cpp \
+src/handler/request/FileHandler.cpp
 
 OBJ = $(SRC:.cpp=.o)
 
