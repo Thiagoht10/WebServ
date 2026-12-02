@@ -21,9 +21,6 @@ namespace webserv
     class FileHandler
     {
     private:
-        struct  Impl;
-        Impl*   _impl;
-
         int     verifyResource(const std::string& path, struct stat& info);
         int     serveFile(ResourceData& data, const ResolvedRoute& route);
         int     serveDirectory(ResourceData& data, const ResolvedRoute& route);
@@ -32,8 +29,17 @@ namespace webserv
         std::string scapeHtml(const std::string& name);
         std::string getContentType(const std::string& path);
         std::string mountHtml(std::string list);
+        std::string convertToLower(const std::string& str);
+        std::string trim(const std::string& value);
+        bool    verifyContentType(const HttpRequest& request);
+        bool    verifyFileName(const ResolvedRoute& route, std::string& fileName);
+        bool    mountPath( const ResolvedRoute& route, const std::string& fileName,
+                    std::string& path);
+        bool    writeData(int fd, const HttpRequest& request);
 
         int handleGet(ResourceData& data, const ResolvedRoute& route);
+        int handlePost(ResourceData& data, const ResolvedRoute& route, const HttpRequest& request);
+        int handleDelete(ResourceData& data, const ResolvedRoute& route);
 
     public:
         FileHandler();

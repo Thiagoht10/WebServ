@@ -1,25 +1,19 @@
 #include "FileHandler.hpp"
 #include <cerrno>
+#include <cctype>
 #include <fcntl.h>
 #include <unistd.h>
 #include <dirent.h>
 #include <sstream>
+#include <cstdio>
 
 namespace webserv
 {
-    struct  FileHandler::Impl
-    {
-
-    };
-
     FileHandler::FileHandler()
-        : _impl(new Impl())
     {}
 
     FileHandler::~FileHandler()
-    {
-        delete _impl;
-    }
+    {}
 
     int    FileHandler::verifyResource(const std::string& path, struct stat& info)
     {
@@ -302,14 +296,206 @@ namespace webserv
         return 0;
     }
 
+    std::string FileHandler::convertToLower(const std::string& str)
+    {
+        std::string result;
+
+        for (size_t i = 0; i < str.size(); i++)
+        {
+            result += static_cast<char>(std::tolower(static_cast<unsigned char>(str[i])));
+        }
+
+        return result;
+    }
+
+    std::string    FileHandler::trim(const std::string& value)
+    {
+        std::string filteredValue;
+        size_t  first = value.find_first_not_of(" \t");
+
+        if (first == value.npos)
+            return filteredValue;
+
+        size_t  last = value.find_last_not_of(" \t");
+        
+        filteredValue = value.substr(first, last - first + 1);
+        
+        return filteredValue;
+    }
+
+    bool FileHandler::verifyContentType(const HttpRequest& request)
+    {
+        for (size_t i = 0; i < request.headers.size(); ++i)
+        {
+            std::string name = request.headers[i].name;
+
+            if (convertToLower(trim(name)) == "content-type")
+            {
+                std::string value = request.headers[i].value;
+
+                size_t pos = value.find(';');
+                std::string mediaType = convertToLower(trim(value.substr(0, pos)));
+
+                if (mediaType == "application/octet-stream")
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    bool    FileHandler::verifyFileName(const ResolvedRoute& route, std::string& fileName)
+    {
+        std::string prefix = route.config->path;
+        std::string file = route.path.substr(prefix.size());
+
+        if (!file.empty() && file[0] == '/')
+            file = file.substr(1);
+
+        if (file.empty() || file == "." || file == "..")
+            return false;
+
+        if (file.find("..") != file.npos)
+            return false;
+
+        if (file.find_first_of("/\\\0") != file.npos)
+            return false;
+
+        fileName = file;
+        return true;
+    }
+
+    bool    FileHandler::mountPath(const ResolvedRoute& route, const std::string& fileName,
+            std::string& path)
+    {
+        std::string result = route.config->uploadDirectory;
+
+        if (result.empty())
+            return false;
+
+        if (result[result.size() - 1] != '/')
+            result += '/';
+
+        result += fileName;
+
+        path = result;
+        return true;
+    }
+
+    bool FileHandler::writeData(int fd, const HttpRequest& request)
+{
+    size_t total = request.body.size();
+    size_t written = 0;
+    size_t attempts = 0;
+
+    while (written < total)
+    {
+        ssize_t bytes = write(fd, request.body.data() + written, total - written);
+
+        if (bytes < 0 && attempts < 2)
+        {
+            attempts++;
+            continue;
+        }
+
+        if (bytes <= 0)
+            return false;
+
+        written += static_cast<size_t>(bytes);
+        attempts = 0;
+    }
+
+    return true;
+}
+
+    int FileHandler::handlePost(ResourceData& data, const ResolvedRoute& route,
+            const HttpRequest& request)
+    {
+        std::string fileName;
+        std::string path;
+
+        if (!route.config->uploadEnabled)
+            return 403;
+
+        if (!verifyContentType(request))
+            return 415;
+        
+        if (!verifyFileName(route, fileName))
+            return 400;
+
+        if (!mountPath(route, fileName, path))
+            return 400;
+
+        int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0644);
+        if (fd < 0)
+            return 409;
+
+        if (!writeData(fd, request))
+        {
+            close(fd);
+            std::remove(path.c_str());
+            return 500;
+        }
+        
+        close(fd);
+
+        data.statusCode = 201;
+        data.contentType = "text/plain";
+        data.body = "file sent.\n";
+        data.closeConection = false;
+        return 0;
+    }
+
+    int FileHandler::handleDelete(ResourceData& data, const ResolvedRoute& route)
+    {
+        std::string fileName;
+        std::string path;
+        int status;
+        struct stat info;
+
+        if (!verifyFileName(route, fileName))
+            return 400;
+
+        if (!mountPath(route, fileName, path))
+            return 400;
+
+        status = verifyResource(path, info);
+
+        if (status != 0)
+            return status;
+
+        if (!S_ISREG(info.st_mode))
+            return 403;
+
+        if (std::remove(path.c_str()) != 0)
+        {
+            if (errno == ENOENT || errno == ENOTDIR)
+                return 404;
+
+            if (errno == EACCES || errno == EPERM || errno == EROFS)
+                return 403;
+
+            return 500;
+        }
+
+        data.statusCode = 204;
+        data.body.clear();
+        data.contentType.clear();
+        data.closeConection = false;
+
+        return 0;
+    }
+
     int FileHandler::selectMethod(ResourceData& data, const ResolvedRoute& route,
         const HttpRequest& request)
     {
         if (request.method == "GET")
             return handleGet(data, route);
-        /* else if (request.method == "POST")
-            return handlePost(data, route);
+        else if (request.method == "POST")
+            return handlePost(data, route, request);
         else if (request.method == "DELETE")
-            return handleDelete(data, route); */
+            return handleDelete(data, route);
+
+        return 405;
     }
 }
