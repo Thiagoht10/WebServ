@@ -17,7 +17,7 @@ namespace webserv
         return it;
     }
 
-    bool    HttpParser::isHeaderName(std::string name, const std::string& expected) const {
+    bool    HttpParser::isHeaderName(std::string name, const std::string& expected) {
         for (std::size_t i = 0; i < name.size(); i++)
             name[i] = std::toupper(static_cast<unsigned char>(name[i]));
         return (name == expected);

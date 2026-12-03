@@ -108,11 +108,14 @@ namespace webserv
         bool    parseBodyTransferEncoding();
 
         bool    validateHeaders(HttpHeaders&    headers);
-        bool    isHeaderName(std::string name, const std::string&   expected) const; // Encontra um header no vector de headers, name: nome do header, expected: nome do header que queremos encontrar
+        static bool    isHeaderName(std::string name, const std::string&   expected); // Encontra um header no vector de headers, name: nome do header, expected: nome do header que queremos encontrar
         bool    compareTwoStringsCaseInsensitive(std::string str, const std::string&    expected) const; // Compara duas strings independentemente se tem uper case ou nao. expected deve ser uppercase
+        
         bool    isValidHeaderName(const std::string&    name) const;
         bool    isValidTransferEncodingHeader(const HttpHeaders&    headers);
         bool    isValidContentLengthHeader(const HttpHeaders&   headers);
+        bool    isValidConnectionHeader(const HttpHeaders&  headers);
+        bool    isValidConnectionValue(const std::string&   value);
         bool    isDuplicatesSameValue(const HttpHeaders& headers, const std::string& expected);
         bool    isOnlyWhiteSpaces(const std::string& val) const;
         bool    isValidHttpVersion(const std::string& version);
