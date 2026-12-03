@@ -103,6 +103,81 @@ namespace webserv
 
         if (!isValidContentLengthHeader(headers))
             return false;
+        
+        if (!countHeaderNameOccurrences(headers, "CONNECTION"))
+            _impl->httpRequest.keepAlive = (_impl->httpRequest.version == "HTTP/1.1");
+        else if (!isValidConnectionHeader(headers))
+            return (fillParseResult(PARSE_ERROR, 400, "", false));
+        return true;
+    }
+
+    bool    HttpParser::isValidConnectionHeader(const HttpHeaders&  headers) {
+        HttpHeaders::const_iterator it;
+        std::string tok;
+        std::size_t start;
+        std::size_t end;
+        bool    hasClose = false;
+        bool    hasKeepAlive = false;
+
+        it = findHeader(headers, "CONNECTION");
+        for (it; it != headers.end(); ++it)
+        {
+            if (!isHeaderName(it->name, "CONNECTION"))
+                continue ;
+
+            if (!isValidConnectionValue(it->value))
+                return false;
+
+            start = 0;
+            while (start < it->value.size())
+            {
+                end = it->value.find(',', start);
+                if (end == std::string::npos)
+                    end = it->value.size();
+                
+                tok = trimStr(it->value.substr(start, end - start));
+                if (compareTwoStringsCaseInsensitive(tok, "CLOSE"))
+                    hasClose = true;
+                if (compareTwoStringsCaseInsensitive(tok, "KEEP-ALIVE"))
+                    hasKeepAlive = true;
+                start = end + 1;
+            }
+        }
+        if (hasClose)
+            _impl->httpRequest.keepAlive = false;
+        else if (hasKeepAlive)
+            _impl->httpRequest.keepAlive = true;
+        else
+            _impl->httpRequest.keepAlive = (_impl->httpRequest.version == "HTTP/1.1");
+        return true;
+    }
+
+    bool    HttpParser::isValidConnectionValue(const std::string&   value) {
+        const std::string specialC = "!#$%&'*+-.^_`|~";
+        std::size_t start = 0;
+        std::size_t end;
+
+        if (value.empty() || value[value.size() - 1] == ',')
+            return false;
+
+        while (start < value.size())
+        {
+            end = value.find(',', start);
+            if (end == std::string::npos)
+                end = value.size();
+            
+            std::string tok = trimStr(value.substr(start, end - start));
+            if (tok.empty())
+                return false;
+            
+            for (size_t i = 0; i < tok.size(); i++)
+            {
+                unsigned char c = tok[i];
+                if (!std::isalnum(c) && specialC.find(c) == std::string::npos)
+                    return false;
+            }
+            start = end + 1;
+        }
         return true;
     }
 
