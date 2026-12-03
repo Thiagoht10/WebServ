@@ -7,7 +7,7 @@
 namespace webserv
 {
     class ServerConfig;
-    class Webserv;
+    class SocketManager;
 
     enum SocketType
     {
@@ -19,25 +19,27 @@ namespace webserv
     class ASocket
     {
     protected:
-        const ServerConfig* _config;
         const SocketType    _type;
-        const int           _socketFd;
+        const ServerConfig* _config;
+        int                 _socketFd;
         struct epoll_event  _event;
 
+    private:
+        ASocket(const ASocket &); //not to implement
+        ASocket & operator=(const ASocket &); //not to implement
+
     public:
-        ASocket(const ServerConfig& config, SocketType type, int socketFd);
+        ASocket(SocketType type, const ServerConfig& config);
         virtual ~ASocket();
 
-        virtual void handleEvent(Webserv &data, uint32_t events) = 0;
+        virtual void handleEvent(SocketManager &manager, uint32_t event) = 0;
 
+        const SocketType    getType() const;
         const ServerConfig* getConfig() const;
-        SocketType          getType() const;
         int                 getFd() const;
-        struct epoll_event& getEvent();
+        struct epoll_event& getEventRef();
     
-    private:
-        ASocket(const ASocket &);
-        ASocket & operator=(const ASocket &);
+        virtual std::ostream & print(std::ostream & o) const;
     };
     std::ostream & operator<<(std::ostream & o, const ASocket & i);
 }

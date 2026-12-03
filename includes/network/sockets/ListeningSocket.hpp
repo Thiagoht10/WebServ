@@ -9,19 +9,21 @@ namespace webserv
 {
     class ListeningSocket : public ASocket
     {
+    private:
+        ListeningSocket(const ListeningSocket &); //not to implement
+        ListeningSocket & operator=(const ListeningSocket &); //not to implement
+    
+        ListenAddress _addr;
+    
     public:
-        ListeningSocket(const ServerConfig& config, int socketFd);
+        ListeningSocket(const ServerConfig& config, ListenAddress& addr);
         ~ListeningSocket();
 
-        void handleEvent(Webserv &data, uint32_t events);
-    
-    private:
-        ListeningSocket(const ListeningSocket &);
-        ListeningSocket & operator=(const ListeningSocket &);
-    };
-    std::ostream & operator<<(std::ostream & o, const ListeningSocket & i);
+        void handleEvent(SocketManager &manager, uint32_t event);
 
-    void create_lis_sockets(Webserv &data);
+        std::ostream & print(std::ostream & o) const;
+    };
+
 }
 
 #endif

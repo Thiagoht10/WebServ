@@ -10,23 +10,23 @@ namespace
 
 namespace webserv
 {
-    ASocket::ASocket(const ServerConfig& config, SocketType type, int socketFd)
-        : _config(&config), _type(type), _socketFd(socketFd)
-    {
-        _event.events = 0;
-        _event.data.ptr = this;
-    }
+    ASocket::ASocket(SocketType type, const ServerConfig& config)
+        : _type(type), _config(&config), _socketFd(-1), _event({0, this})
+    {}
     ASocket::~ASocket() {close(_socketFd);}
 
+    const SocketType    ASocket::getType() const {return _type;}
     const ServerConfig* ASocket::getConfig() const {return _config;}
-    SocketType          ASocket::getType() const {return _type;}
     int                 ASocket::getFd() const {return _socketFd;}
-    struct epoll_event& ASocket::getEvent() {return _event;}
-    
-    std::ostream & operator<<(std::ostream & o, const ASocket & i)
+    struct epoll_event& ASocket::getEventRef() {return _event;}
+
+    std::ostream & ASocket::print(std::ostream & o) const
     {
         return o
-            << "_socketFd: " << i.getFd()
-            << " _type: " << i.getType();
+            << "ASocket:" << std::endl
+            << " _type: " << _type << std::endl
+            << "_socketFd: " << _socketFd << std::endl;
     }
+    std::ostream & operator<<(std::ostream & o, const ASocket & i)
+        {return i.print(o);}
 }

@@ -17,7 +17,7 @@ src/handler/config/RouteParser.cpp \
 src/handler/request/RequestHandler.cpp \
 src/handler/request/RouteResolver.cpp \
 src/handler/request/FileHandler.cpp \
-src/network/Webserv.cpp \
+src/network/SocketManager.cpp \
 src/network/helpersAuto.cpp \
 src/network/sockets/ASocket.cpp \
 src/network/sockets/CGISocket.cpp \

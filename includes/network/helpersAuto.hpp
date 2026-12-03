@@ -12,7 +12,7 @@ namespace webserv
 
         AutoFd(int _fd = -1);
         ~AutoFd();
-        void release();
+        int release();
     
     private:
         AutoFd(const AutoFd &);

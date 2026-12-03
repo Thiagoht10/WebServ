@@ -19,9 +19,14 @@ namespace webserv
 
     class ClientSocket : public ASocket
     {
+    private:
+        ClientSocket(const ClientSocket &); //not to implement
+        ClientSocket & operator=(const ClientSocket &); //not to implement
+
     public:
         ClientState state;
         bool        epollrdhup;
+    
         struct sockaddr_storage their_addr;
         socklen_t               addr_size;
 
@@ -37,23 +42,19 @@ namespace webserv
         HttpResponseBuilder builder; //class
         SerializedResponse  response;
 
-        ClientSocket(const ServerConfig& config, int socketFd);
+        ClientSocket(const ServerConfig& config, int listeningSocketFd);
         ~ClientSocket();
 
-        void handleEvent(Webserv &data, uint32_t events);
-        void readRequest(Webserv &data);
-        void processRequest(Webserv &data);
-        void writeResponse(Webserv &data);
+        void handleEvent(SocketManager &manager, uint32_t events);
+        void readRequest(SocketManager &manager);
+        void processRequest(SocketManager &manager);
+        void writeResponse(SocketManager &manager);
 
-        void changeState(Webserv &data, ClientState state);
-        void throwSocketError(Webserv &data, std::string msg);
-        void implode(Webserv &data);
-    
-    private:
-        ClientSocket(const ClientSocket &);
-        ClientSocket & operator=(const ClientSocket &);
+        void changeState(SocketManager &manager, ClientState state);
+        void throwSocketError(SocketManager &manager, std::string msg);
+
+        std::ostream & print(std::ostream & o) const;
     };
-    std::ostream & operator<<(std::ostream & o, const ClientSocket & i);
 }
 
 #endif

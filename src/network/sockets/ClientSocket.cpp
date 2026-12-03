@@ -1,6 +1,9 @@
-#include "Webserv.hpp"
+#include "SocketManager.hpp"
 #include "ClientSocket.hpp"
 #include "ServerConfig.hpp"
+#include "helpersAuto.hpp"
+#include <unistd.h>
+#include <fcntl.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netdb.h>
@@ -14,41 +17,53 @@ namespace
 
 namespace webserv
 {
-    ClientSocket::ClientSocket(const ServerConfig& config, int socketFd)
-        : ASocket(config, CLIENT_SOCKET, socketFd)
+    ClientSocket::ClientSocket(const ServerConfig& config, int listeningSocketFd)
+        : ASocket(CLIENT_SOCKET, config)
+        , state(ClientState::CLIENT_READING_REQUEST)
         , epollrdhup(0)
+        , addr_size(sizeof(their_addr))
         , parser(_config->maxBodyBytes)
     {
+        AutoFd sockfd;
+        int temp;
+
+        if ((sockfd.fd = accept(listeningSocketFd, (struct sockaddr *)&their_addr, &addr_size)) == -1)
+            throw std::runtime_error("ClientSocket construct accept: " + std::string(strerror(errno)));
+        if ((temp = fcntl(sockfd.fd, F_GETFL, 0)) == -1)
+            throw std::runtime_error("ClientSocket construct fcntl get: " + std::string(strerror(errno)));
+        if (fcntl(sockfd.fd, F_SETFL, temp | O_NONBLOCK) == -1)
+            throw std::runtime_error("ClientSocket construct fcntl: " + std::string(strerror(errno)));
+        
+        _socketFd = sockfd.release();
         _event.events = EPOLLIN | EPOLLRDHUP;
-        state = ClientState::CLIENT_READING_REQUEST;
     }
     ClientSocket::~ClientSocket() {}
-    void ClientSocket::handleEvent(Webserv &data, uint32_t events)
+    void ClientSocket::handleEvent(SocketManager &manager, uint32_t events)
     {
         try
         {
             if (events & (EPOLLERR | EPOLLHUP))
-                implode(data);
+                manager.addToDestroy(this);
             else if (events & EPOLLRDHUP)
-                {epollrdhup = 1; changeState(data, state);}
+                {epollrdhup = 1; changeState(manager, state);}
             else if (events & EPOLLIN)
-                readRequest(data);
+                readRequest(manager);
             else if (events & EPOLLOUT)
-                writeResponse(data);
+                writeResponse(manager);
         }
         catch (const std::exception& e)
         {
-            std::cerr << "Event Error: " << e.what() << std::endl; //just warns
+            std::cerr << "ClientSocket Event Error: " << e.what() << std::endl; //just warns
         }
     }
 
-    void ClientSocket::readRequest(Webserv &data)
+    void ClientSocket::readRequest(SocketManager &manager)
     {
         static char buf[4096];
         int len;
 
         if ((len = recv(_socketFd, buf, 4096, 0)) == -1)
-            throwSocketError(data, "recv: " + std::string(strerror(errno)));
+            throwSocketError(manager, "recv: " + std::string(strerror(errno)));
         unreadBytes.append(buf, len);
         if (len == 0)
             result = parser.endOfInput();
@@ -56,11 +71,11 @@ namespace webserv
             result = parser.feed(unreadBytes.c_str(), unreadBytes.size());
         unreadBytes.erase(0, result.consumed);
         if (result.state != ParseState::PARSE_NEED_MORE)
-            processRequest(data);
+            processRequest(manager);
     }
-    void ClientSocket::processRequest(Webserv &data)
+    void ClientSocket::processRequest(SocketManager &manager)
     {
-        changeState(data, CLIENT_PROCESSING_REQUEST);
+        changeState(manager, CLIENT_PROCESSING_REQUEST);
         if (result.state == ParseState::PARSE_COMPLETE)
         {
             request = parser.request();
@@ -76,53 +91,57 @@ namespace webserv
                     response = builder.build(request, handler_result.response);
                 else if (handler_result.state == HandlerState::HANDLER_ERROR)
                     response = builder.buildError(handler_result.response);
-                changeState(data, CLIENT_WRITING_RESPONSE);
+                changeState(manager, CLIENT_WRITING_RESPONSE);
             }
         }
         else if (result.state == ParseState::PARSE_ERROR)
         {
             response_data = handler.makeError(result.httpStatus, *_config);
             response = builder.buildError(response_data);
-            changeState(data, CLIENT_WRITING_RESPONSE);
+            changeState(manager, CLIENT_WRITING_RESPONSE);
         }
     }
-    void ClientSocket::writeResponse(Webserv &data)
+    void ClientSocket::writeResponse(SocketManager &manager)
     {
         int len;
         if ((len = send(_socketFd, response.bytes.c_str(), response.bytes.size(), 0)) == -1)
-            throwSocketError(data, "send: " + std::string(strerror(errno)));
+            throwSocketError(manager, "send: " + std::string(strerror(errno)));
         response.bytes.erase(0, len);
         if (response.bytes.empty())
         {
             if (response.closeAfterSend || epollrdhup)
-                implode(data);
+                manager.addToDestroy(this);
             else
-                changeState(data, CLIENT_READING_REQUEST);
+                changeState(manager, CLIENT_READING_REQUEST);
         }
     }
 
-    void ClientSocket::changeState(Webserv &data, ClientState tempState)
+    void ClientSocket::changeState(SocketManager &manager, ClientState tempState)
     {
+        uint32_t events(0);
         state = tempState;
         if (state == ClientState::CLIENT_READING_REQUEST)
-            _event.events = EPOLLIN;
+            events = EPOLLIN;
         else if (state == ClientState::CLIENT_PROCESSING_REQUEST
             || state == ClientState::CLIENT_WAITING_CGI)
-            _event.events = 0;
+            events = 0;
         else if (state == ClientState::CLIENT_WRITING_RESPONSE)
-            _event.events = EPOLLOUT;
+            events = EPOLLOUT;
         if (!epollrdhup)
-            _event.events |= EPOLLRDHUP;
-        if(state != ClientState::CLIENT_PROCESSING_REQUEST
-            && epoll_ctl(data.epollfd, EPOLL_CTL_MOD, _socketFd, &_event) == -1)
-            throwSocketError(data, "epoll_ctl: " + std::string(strerror(errno)));
+            events |= EPOLLRDHUP;
+        if(events != _event.events)
+        {
+            _event.events = events;
+            if (manager.modSocket(_socketFd, &_event) == -1)
+                throwSocketError(manager, "modSocket: " + std::string(strerror(errno)));
+        }
     }
-    void ClientSocket::throwSocketError(Webserv &data, std::string msg)
+    void ClientSocket::throwSocketError(SocketManager &manager, std::string msg)
     {
         if (state == ClientState::CLIENT_READING_REQUEST
             || state == ClientState::CLIENT_WRITING_RESPONSE)
         {
-            implode(data);
+            manager.addToDestroy(this);
         }
         else if (state == ClientState::CLIENT_PROCESSING_REQUEST
             || state == ClientState::CLIENT_WAITING_CGI)
@@ -130,13 +149,8 @@ namespace webserv
             // implement cancel cgi here
             response_data = handler.makeError(500, *_config);
             response = builder.buildError(response_data);
-            changeState(data, CLIENT_WRITING_RESPONSE);
+            changeState(manager, CLIENT_WRITING_RESPONSE);
         }
         throw std::runtime_error(msg);
-    }
-    void ClientSocket::implode(Webserv &data)
-    {
-        data.rmSocket(this);
-        delete this;
     }
 }
