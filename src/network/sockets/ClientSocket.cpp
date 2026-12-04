@@ -160,6 +160,30 @@ namespace webserv
         return o
             << "ClientSocket:" << std::endl
             << " _type: " << _type << std::endl
-            << "_socketFd: " << _socketFd << std::endl;
+            << "_socketFd: " << _socketFd << std::endl
+
+            << std::endl
+            << "state: " << state << std::endl
+            << "epollrdhup: " << epollrdhup << std::endl
+
+            << std::endl
+            << "unreadBytes: " << unreadBytes << std::endl
+            << "result.state: " << result.state << std::endl
+            << "result.consumed: " << result.consumed << std::endl
+            << "result.httpStatus: " << result.httpStatus << std::endl
+            << "result.detail: " << result.detail << std::endl
+            << "request.method: " << request.method << std::endl
+            << "request.target: " << request.target << std::endl
+            << "request.version: " << request.version << std::endl
+            // falta vector headers
+            << "request.body: " << request.body << std::endl
+            << "request.keepAlive: " << request.keepAlive << std::endl
+
+            //falta handler
+
+            << std::endl
+            << "response.bytes: " << response.bytes << std::endl
+            << "response.closeAfterSend: " << response.closeAfterSend << std::endl
+        ;
     }
 }
