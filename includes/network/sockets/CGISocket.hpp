@@ -13,7 +13,7 @@ namespace webserv
         CGISocket & operator=(const CGISocket &); //not to implement
     
     public:
-        CGISocket(const ServerConfig& config, int socketFd);
+        CGISocket(ServerConfig& config, int socketFd);
         ~CGISocket();
 
         void handleEvent(SocketManager &manager, uint32_t events);

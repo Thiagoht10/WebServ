@@ -14,7 +14,7 @@
  *
  * Fluxo normal: 1 recebe bytes -> 2 interpreta -> 3 processa ->
  * 2 monta a resposta -> 1 envia os bytes ao cliente.
- * Fluxo CGI: 3 inicia o processo -> 1 acompanha os pipes ->
+ * Fluxo CGI: 3 inicia o processo -> 1 acompanha o socket CGI ->
  * 3 interpreta a saida -> 2 monta a resposta -> 1 envia.
  *
  * As chamadas sao locais: nao existe uma ligacao de rede entre modulos.
@@ -147,7 +147,7 @@ namespace webserv
         struct Impl;
         Impl* _impl;
     };
-    
+
     // Resultado sem a status line e sem os delimitadores HTTP.
     // Headers repetidos sao permitidos, por exemplo Set-Cookie.
     // O participante 3 fornece o resultado sem o serializar em HTTP.
@@ -162,16 +162,15 @@ namespace webserv
         bool        closeConnection;
     };
 
-    // Identifica um processo CGI e os extremos dos pipes usados pelo pai.
-    // pid identifica o processo filho; os FDs sao numeros do processo pai.
-    // inputFd NAO e o extremo que o filho usa para ler.
+    // Identifica um processo CGI e o extremo do socketpair usado pelo pai.
+    // pid identifica o processo filho; socketFd pertence ao processo pai.
+    // O mesmo socket envia o stdin e recebe o stdout do CGI.
     // Copiar esta struct copia numeros, nao duplica FDs nem transfere posse.
     // A posse e transferida uma unica vez ao participante 1 no arranque.
     struct CgiJob
     {
         pid_t pid;
-        int   inputFd;  // Extremo do pai: escrita no stdin do CGI.
-        int   outputFd; // Extremo do pai: leitura do stdout do CGI.
+        int   socketFd; // Extremo bidirecional do pai; -1 quando inativo.
     };
 
     // READY: existe resultado completo para construir a resposta HTTP.
@@ -196,7 +195,7 @@ namespace webserv
     };
 
     // Falhas notificadas pela infraestrutura ao processamento do pedido.
-    // IO_ERROR: falha efetiva num pipe; TIMEOUT: prazo excedido;
+    // IO_ERROR: falha efetiva no socket CGI; TIMEOUT: prazo excedido;
     // CANCELLED: trabalho abandonado, por exemplo por desconexao do cliente.
     enum CgiFailure
     {
@@ -205,9 +204,12 @@ namespace webserv
         CGI_CANCELLED
     };
 
-    // PARTICIPANTE 3. Cria pipes, fork, dup2 e execve.
-    // Em sucesso, transfere ao participante 1 a posse dos dois FDs do pai,
-    // ja nao bloqueantes. Fecha todos os extremos desnecessarios.
+    // PARTICIPANTE 3. Cria socketpair(AF_UNIX, SOCK_STREAM, 0), fork, dup2 e execve.
+    // O filho liga o seu extremo ao stdin e stdout; stderr fica separado.
+    // O extremo do filho permanece bloqueante.
+    // Em sucesso, transfere ao participante 1 a posse do socket do pai,
+    // ja nao bloqueante. Cada processo fecha o extremo que nao utiliza;
+    // o filho fecha os descritores originais desnecessarios apos dup2.
     // Em falha, limpa recursos e devolve HANDLER_ERROR.
     class CGIHandler
     {
@@ -242,7 +244,7 @@ namespace webserv
         ~RequestHandler();
 
         // Recebe uma requisicao completa e aplica configuracao/rota.
-        // Para CGI, devolve os descritores criados por CGIHandler::start().
+        // Para CGI, devolve o socket do pai criado por CGIHandler::start().
         // Nao espera pelo processo CGI; o event loop continua a trabalhar.
         HandlerResult handle(const HttpRequest& request,
                              const ServerConfig& config);
@@ -260,23 +262,23 @@ namespace webserv
                                const ServerConfig& config) const;
 
         // Chamadas pelo participante 1 apos os eventos correspondentes.
-        // Recebem bytes ja lidos; nao leem os pipes por conta propria.
+        // Recebem bytes ja lidos; nao leem o socket por conta propria.
         // Entrega exatamente size bytes lidos pelo participante 1.
         // O handler conserva o necessario e interpreta headers/corpo CGI.
         void onCgiOutput(const char* data, std::size_t size);
-        // Notifica fim real da saida: read() retornou 0 apos drenar o pipe.
+        // Notifica fim real da saida: recv()/read() retornou 0 apos drenar o socket.
         // POLLHUP pode coexistir com bytes por ler; recolhe-los antes do EOF.
         void onCgiOutputEof();
         // Chamar depois de waitpid() devolver o pid do filho, nunca quando
-        // WNOHANG devolver 0. O filho pode sair com bytes ainda no pipe:
+        // WNOHANG devolver 0. O filho pode sair com bytes ainda no socket:
         // terminacao do processo e EOF da saida sao eventos diferentes.
         void onCgiExit(int waitStatus); // Status bruto de waitpid().
         // Regista a falha para produzir o resultado apropriado.
-        // Esta notificacao nao transfere a posse dos FDs para o handler.
+        // Esta notificacao nao transfere a posse do socket para o handler.
         void onCgiFailure(CgiFailure reason);
 
         // Nao bloqueia. Continua PENDING enquanto faltar saida/terminacao.
-        // Em READY/ERROR, cgi nao e valido: nao registar os FDs novamente.
+        // Em READY/ERROR, cgi nao e valido: nao registar o socket novamente.
         // "pollResult" consulta o estado do handler; nao chama poll().
         // Pode ser consultado depois das notificacoes acima. Um resultado
         // ERROR tambem pode ficar pronto antes da terminacao do filho;
@@ -322,7 +324,7 @@ namespace webserv
     // Estado de uma ligacao, controlado pelo participante 1:
     // READING_REQUEST: receber e alimentar o parser.
     // PROCESSING_REQUEST: encaminhar a requisicao completa ao handler.
-    // WAITING_CGI: acompanhar pipes e processo sem parar os outros clientes.
+    // WAITING_CGI: acompanhar socket CGI e processo sem parar os outros clientes.
     // WRITING_RESPONSE: enviar outgoing.bytes a partir de bytesSent.
     // CLOSING: remover eventos e libertar recursos da ligacao.
     enum ClientState
@@ -348,7 +350,7 @@ namespace webserv
 
         // Ponteiro nao proprietario, sempre valido; nao apagar nem substituir.
         const ServerConfig* config;
-        // Ligacao TCP com o cliente; nao confundir com os pipes do CGI.
+        // Ligacao TCP com o cliente; nao confundir com cgi.socketFd.
         int                socketFd;
         ClientState        state;
         HttpParser         parser;
@@ -365,27 +367,34 @@ namespace webserv
 
         CgiJob             cgi;
         // Copia do corpo descodificado a enviar ao stdin do CGI.
-        // Mesmo um corpo vazio exige fechar inputFd para sinalizar EOF.
+        // Mesmo um corpo vazio exige shutdown(cgi.socketFd, SHUT_WR) para EOF.
         std::string        cgiInput;
-        // Progresso independente de bytesSent: refere-se ao pipe do CGI,
+        // Progresso independente de bytesSent: refere-se ao socket CGI,
         // enquanto bytesSent refere-se a resposta enviada ao cliente TCP.
         std::size_t        cgiBytesSent;
+        // Inicialmente false; true apos shutdown(SHUT_WR) bem-sucedido.
+        // Repor a false ao preparar um novo CGI.
+        bool               cgiInputClosed;
 
-        // Monitorizar escrita apenas enquanto existirem bytes pendentes;
-        // monitorizar leitura da saida CGI enquanto outputFd estiver ativo.
+        // Registar cgi.socketFd uma unica vez no poll(). Monitorizar POLLOUT
+        // apenas enquanto houver bytes por enviar e !cgiInputClosed.
+        // Monitorizar POLLIN ate EOF, inclusive durante o envio do corpo.
         // A prontidao do poll nao garante transferencia completa: guardar
         // sempre o progresso e regressar ao event loop quando necessario.
         // Para keep-alive, apos o envio preparar novo estado de requisicao,
         // incluindo parser/handler, preservando os bytes ainda nao consumidos.
-        // Participante 1 possui/fecha socket e FDs CGI recebidos.
+        // Participante 1 possui/fecha o socket TCP e o socket CGI recebido.
         // FDs inativos: -1; pid inativo: -1; contadores iniciais: 0.
         // Remove FDs do poll antes de fechar e marca-os como -1.
-        // Fecha inputFd ao terminar o corpo para sinalizar EOF ao CGI.
+        // Ao terminar o corpo, executar shutdown(cgi.socketFd, SHUT_WR)
+        // uma unica vez e retirar POLLOUT; manter o socket para ler a saida.
+        // Fechar o socket CGI uma unica vez quando terminar a comunicacao
+        // ou ao cancelar; shutdown(SHUT_WR) nao liberta o descritor.
         // Recolhe o filho com waitpid(WNOHANG), sem bloquear o event loop.
         // Em cancelamento/timeout/desconexao, termina e recolhe o filho.
         // O participante 1 controla prazos de leitura, CGI e envio.
         // Timeout CGI e notificado por onCgiFailure(CGI_TIMEOUT).
-        // Sockets (incluindo listeners) e pipes usam o mesmo poll().
+        // Sockets TCP (incluindo listeners) e sockets CGI usam o mesmo poll().
         // Leitura/escrita exige prontidao indicada previamente pelo poll;
         // nao consultar errno para decidir comportamento apos essas operacoes.
         // Arquivos regulares dispensam notificacoes de prontidao.

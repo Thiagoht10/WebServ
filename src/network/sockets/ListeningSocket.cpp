@@ -10,6 +10,7 @@
 #include <iostream>
 #include <fcntl.h>
 #include <unistd.h>
+#include <cerrno>
 
 namespace
 {
@@ -17,7 +18,7 @@ namespace
 
 namespace webserv
 {
-    ListeningSocket::ListeningSocket(const ServerConfig& config, ListenAddress& addr)
+    ListeningSocket::ListeningSocket(ServerConfig& config, ListenAddress& addr)
         : ASocket(LISTENING_SOCKET, config)
         , _addr(addr)
     {

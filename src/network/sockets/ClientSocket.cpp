@@ -10,6 +10,7 @@
 #include <cstring>
 #include <exception>
 #include <iostream>
+#include <cerrno>
 
 namespace
 {
@@ -17,9 +18,9 @@ namespace
 
 namespace webserv
 {
-    ClientSocket::ClientSocket(const ServerConfig& config, int listeningSocketFd)
+    ClientSocket::ClientSocket(ServerConfig& config, int listeningSocketFd)
         : ASocket(CLIENT_SOCKET, config)
-        , state(ClientState::CLIENT_READING_REQUEST)
+        , state(CLIENT_READING_REQUEST)
         , epollrdhup(0)
         , addr_size(sizeof(their_addr))
         , parser(_config->maxBodyBytes)
@@ -70,31 +71,31 @@ namespace webserv
         else
             result = parser.feed(unreadBytes.c_str(), unreadBytes.size());
         unreadBytes.erase(0, result.consumed);
-        if (result.state != ParseState::PARSE_NEED_MORE)
+        if (result.state != PARSE_NEED_MORE)
             processRequest(manager);
     }
     void ClientSocket::processRequest(SocketManager &manager)
     {
         changeState(manager, CLIENT_PROCESSING_REQUEST);
-        if (result.state == ParseState::PARSE_COMPLETE)
+        if (result.state == PARSE_COMPLETE)
         {
             request = parser.request();
             parser.reset();
             handler_result = handler.handle(request, *_config);
-            if (handler_result.state == HandlerState::HANDLER_CGI_PENDING)
+            if (handler_result.state == HANDLER_CGI_PENDING)
             {
                 // implement cgi here
             }
             else
             {
-                if (handler_result.state == HandlerState::HANDLER_READY)
+                if (handler_result.state == HANDLER_READY)
                     response = builder.build(request, handler_result.response);
-                else if (handler_result.state == HandlerState::HANDLER_ERROR)
+                else if (handler_result.state == HANDLER_ERROR)
                     response = builder.buildError(handler_result.response);
                 changeState(manager, CLIENT_WRITING_RESPONSE);
             }
         }
-        else if (result.state == ParseState::PARSE_ERROR)
+        else if (result.state == PARSE_ERROR)
         {
             response_data = handler.makeError(result.httpStatus, *_config);
             response = builder.buildError(response_data);
@@ -120,12 +121,12 @@ namespace webserv
     {
         uint32_t events(0);
         state = tempState;
-        if (state == ClientState::CLIENT_READING_REQUEST)
+        if (state == CLIENT_READING_REQUEST)
             events = EPOLLIN;
-        else if (state == ClientState::CLIENT_PROCESSING_REQUEST
-            || state == ClientState::CLIENT_WAITING_CGI)
+        else if (state == CLIENT_PROCESSING_REQUEST
+            || state == CLIENT_WAITING_CGI)
             events = 0;
-        else if (state == ClientState::CLIENT_WRITING_RESPONSE)
+        else if (state == CLIENT_WRITING_RESPONSE)
             events = EPOLLOUT;
         if (!epollrdhup)
             events |= EPOLLRDHUP;
@@ -138,13 +139,13 @@ namespace webserv
     }
     void ClientSocket::throwSocketError(SocketManager &manager, std::string msg)
     {
-        if (state == ClientState::CLIENT_READING_REQUEST
-            || state == ClientState::CLIENT_WRITING_RESPONSE)
+        if (state == CLIENT_READING_REQUEST
+            || state == CLIENT_WRITING_RESPONSE)
         {
             manager.addToDestroy(this);
         }
-        else if (state == ClientState::CLIENT_PROCESSING_REQUEST
-            || state == ClientState::CLIENT_WAITING_CGI)
+        else if (state == CLIENT_PROCESSING_REQUEST
+            || state == CLIENT_WAITING_CGI)
         {
             // implement cancel cgi here
             response_data = handler.makeError(500, *_config);
@@ -152,5 +153,13 @@ namespace webserv
             changeState(manager, CLIENT_WRITING_RESPONSE);
         }
         throw std::runtime_error(msg);
+    }
+
+    std::ostream & ClientSocket::print(std::ostream & o) const
+    {
+        return o
+            << "ClientSocket:" << std::endl
+            << " _type: " << _type << std::endl
+            << "_socketFd: " << _socketFd << std::endl;
     }
 }

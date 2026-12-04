@@ -7,6 +7,7 @@
 #include <cstring>
 #include <unistd.h>
 #include <sys/epoll.h>
+#include <cerrno>
 
 namespace
 {

@@ -1,6 +1,8 @@
 #ifndef LISTENINGSOCKET_HPP
 # define LISTENINGSOCKET_HPP
 
+#include "ModuleInterfaces.hpp"
+#include "ServerConfig.hpp"
 #include "ASocket.hpp"
 #include <iostream>
 #include <set>
@@ -16,7 +18,7 @@ namespace webserv
         ListenAddress _addr;
     
     public:
-        ListeningSocket(const ServerConfig& config, ListenAddress& addr);
+        ListeningSocket(ServerConfig& config, ListenAddress& addr);
         ~ListeningSocket();
 
         void handleEvent(SocketManager &manager, uint32_t event);

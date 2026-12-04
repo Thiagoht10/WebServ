@@ -120,7 +120,7 @@ namespace webserv
         bool    hasKeepAlive = false;
 
         it = findHeader(headers, "CONNECTION");
-        for (it; it != headers.end(); ++it)
+        for (; it != headers.end(); ++it)
         {
             if (!isHeaderName(it->name, "CONNECTION"))
                 continue ;

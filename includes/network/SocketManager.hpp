@@ -4,6 +4,7 @@
 #include <vector>
 #include <set>
 #include <iostream>
+#include <sys/epoll.h>
 
 namespace webserv
 {

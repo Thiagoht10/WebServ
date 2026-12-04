@@ -20,7 +20,7 @@ namespace webserv
     {
     protected:
         const SocketType    _type;
-        const ServerConfig* _config;
+        ServerConfig*       _config;
         int                 _socketFd;
         struct epoll_event  _event;
 
@@ -29,13 +29,13 @@ namespace webserv
         ASocket & operator=(const ASocket &); //not to implement
 
     public:
-        ASocket(SocketType type, const ServerConfig& config);
+        ASocket(SocketType type, ServerConfig& config);
         virtual ~ASocket();
 
         virtual void handleEvent(SocketManager &manager, uint32_t event) = 0;
 
-        const SocketType    getType() const;
-        const ServerConfig* getConfig() const;
+        SocketType          getType() const;
+        ServerConfig*       getConfig() const;
         int                 getFd() const;
         struct epoll_event& getEventRef();
     

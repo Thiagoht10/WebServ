@@ -42,7 +42,7 @@ namespace webserv
         HttpResponseBuilder builder; //class
         SerializedResponse  response;
 
-        ClientSocket(const ServerConfig& config, int listeningSocketFd);
+        ClientSocket(ServerConfig& config, int listeningSocketFd);
         ~ClientSocket();
 
         void handleEvent(SocketManager &manager, uint32_t events);
