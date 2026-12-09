@@ -27,6 +27,8 @@ namespace webserv
     // Definida em ServerConfig.hpp; incluir esse header nos .cpp que
     // consultarem os campos da configuracao.
     class ServerConfig;
+    // Definida em RouteResolver.hpp; usada internamente pelo participante 3.
+    struct ResolvedRoute;
 
     // Um par nome/valor, sem os dois-pontos nem o CRLF final.
     // Exemplo: name = "Content-Type", value = "text/html".
@@ -217,12 +219,14 @@ namespace webserv
         CGIHandler();
         ~CGIHandler();
 
+        // Chamado pelo RequestHandler com a rota ja resolvida e validada:
+        // config da rota nao nulo, httpStatus == 0 e phisicalPath preparado.
+        // Nao repete a resolucao da rota.
         // Configura ambiente, argumentos e redirecionamentos do filho.
         // Retorna PENDING em sucesso de arranque ou ERROR em falha.
         // Nao espera pela conclusao do CGI. Falhas posteriores de execucao
         // tambem precisam de ser tratadas pelo acompanhamento do filho.
-        HandlerResult start(const HttpRequest& request,
-                            const ServerConfig& config);
+        HandlerResult start(const HttpRequest& request, const ResolvedRoute& route);
 
     private:
         CGIHandler(const CGIHandler&);

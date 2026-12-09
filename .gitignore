@@ -4,3 +4,8 @@
 # Build artifacts
 /webserv
 *.o
+
+# 42 testers
+cgi_teste/
+/tester
+/cgi_tester

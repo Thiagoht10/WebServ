@@ -18,6 +18,8 @@ src/handler/config/RouteParser.cpp \
 src/handler/request/RequestHandler.cpp \
 src/handler/request/RouteResolver.cpp \
 src/handler/request/FileHandler.cpp \
+src/handler/request/CGIHandler.cpp \
+src/handler/request/CGIPreparation.cpp \
 \
 src/http/HttpParser_Body.cpp \
 src/http/HttpParser_Headers.cpp \
