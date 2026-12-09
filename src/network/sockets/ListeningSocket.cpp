@@ -41,7 +41,7 @@ namespace webserv
             throw std::runtime_error("ListeningSocket construct setsockopt: " + std::string(strerror(errno)));
         if ((temp = fcntl(sockfd.fd, F_GETFL, 0)) == -1)
             throw std::runtime_error("ListeningSocket construct fcntl get: " + std::string(strerror(errno)));
-        if (fcntl(sockfd.fd, F_SETFL, temp | O_NONBLOCK) == -1)
+        if (fcntl(sockfd.fd, F_SETFL, temp | O_NONBLOCK | FD_CLOEXEC) == -1)
             throw std::runtime_error("ListeningSocket construct fcntl set: " + std::string(strerror(errno)));
         if (bind(sockfd.fd, res.ptr->ai_addr, res.ptr->ai_addrlen) == -1)
             throw std::runtime_error("ListeningSocket construct bind: " + std::string(strerror(errno)));

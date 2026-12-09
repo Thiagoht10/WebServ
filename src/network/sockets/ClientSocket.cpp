@@ -26,13 +26,13 @@ namespace webserv
         , parser(_config->maxBodyBytes)
     {
         AutoFd sockfd;
-        int temp;
+        int flags;
 
         if ((sockfd.fd = accept(listeningSocketFd, (struct sockaddr *)&their_addr, &addr_size)) == -1)
             throw std::runtime_error("ClientSocket construct accept: " + std::string(strerror(errno)));
-        if ((temp = fcntl(sockfd.fd, F_GETFL, 0)) == -1)
+        if ((flags = fcntl(sockfd.fd, F_GETFL, 0)) == -1)
             throw std::runtime_error("ClientSocket construct fcntl get: " + std::string(strerror(errno)));
-        if (fcntl(sockfd.fd, F_SETFL, temp | O_NONBLOCK) == -1)
+        if (fcntl(sockfd.fd, F_SETFL, flags | O_NONBLOCK | FD_CLOEXEC) == -1)
             throw std::runtime_error("ClientSocket construct fcntl: " + std::string(strerror(errno)));
         
         _socketFd = sockfd.release();
