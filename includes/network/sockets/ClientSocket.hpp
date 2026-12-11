@@ -9,6 +9,7 @@
 
 namespace webserv
 {
+    class CGISocket;
     // enum ClientState
     // {
     //     CLIENT_READING_REQUEST,
@@ -38,6 +39,7 @@ namespace webserv
         RequestHandler      handler; //class
         HandlerResult       handler_result;
         ResponseData        response_data;
+        CGISocket*          cgi;
 
         HttpResponseBuilder builder; //class
         SerializedResponse  response;
@@ -48,10 +50,12 @@ namespace webserv
         void handleEvent(SocketManager &manager, uint32_t events);
         void readRequest(SocketManager &manager);
         void processRequest(SocketManager &manager);
+        void processHandler(SocketManager &manager);
         void writeResponse(SocketManager &manager);
 
         void changeState(SocketManager &manager, ClientState state);
         void throwSocketError(SocketManager &manager, std::string msg);
+        void finish(SocketManager &manager);
 
         std::ostream & print(std::ostream & o) const;
     };

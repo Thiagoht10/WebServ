@@ -18,6 +18,7 @@ int main(int argc, char *argv[])
         
         serversConfigs = loader.load(argc == 2 ? argv[1] : "config/default.conf");
         manager.create_lis_sockets(serversConfigs);
+        signal(SIGCHLD, webserv::SocketManager::handle_sigChld);
 
         std::cout << "Initial State:" << std::endl;//
         std::cout << manager << std::endl;//

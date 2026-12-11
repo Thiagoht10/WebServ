@@ -1,5 +1,7 @@
 #include "ASocket.hpp"
 #include "ListeningSocket.hpp"
+#include "ClientSocket.hpp"
+#include "CGISocket.hpp"
 #include "SocketManager.hpp"
 #include "ServerConfig.hpp"
 #include "helpersAuto.hpp"
@@ -8,6 +10,8 @@
 #include <unistd.h>
 #include <sys/epoll.h>
 #include <cerrno>
+#include <sys/types.h>
+#include <sys/wait.h>
 
 namespace
 {
@@ -15,6 +19,7 @@ namespace
 
 namespace webserv
 {
+    volatile sig_atomic_t SocketManager::_sigChld = 0;
     SocketManager::SocketManager()
     {
         if ((_epollfd = epoll_create1(0)) == -1)
@@ -22,9 +27,15 @@ namespace webserv
     }
     SocketManager::~SocketManager()
     {
-        std::set<ASocket*>::const_iterator it;
-        for (it = _sockets.begin(); it != _sockets.end(); ++it)
-            delete *it;
+        std::map<int, ListeningSocket*>::const_iterator it;
+        std::map<int, ClientSocket*>::const_iterator it2;
+        std::map<int, CGISocket*>::const_iterator it3;
+        for (it = _lisSockets.begin(); it != _lisSockets.end(); ++it)
+            delete it->second;
+        for (it2 = _cliSockets.begin(); it2 != _cliSockets.end(); ++it2)
+            delete it2->second;
+        for (it3 = _cgiSockets.begin(); it3 != _cgiSockets.end(); ++it3)
+            delete it3->second;
         close(_epollfd);
     }
 
@@ -33,7 +44,14 @@ namespace webserv
         if(epoll_ctl(_epollfd, EPOLL_CTL_ADD, socket->getFd(), &socket->getEventRef()) == -1)
             throw std::runtime_error("epoll_ctl add: " + std::string(strerror(errno)));
         try
-            {_sockets.insert(socket);}
+        {
+            if (socket->getType() == LISTENING_SOCKET)
+                _lisSockets.insert(std::make_pair(socket->getFd(), dynamic_cast<ListeningSocket*>(socket)));
+            else if (socket->getType() == CLIENT_SOCKET)
+                _cliSockets.insert(std::make_pair(socket->getFd(), dynamic_cast<ClientSocket*>(socket)));
+            else if (socket->getType() == CGI_SOCKET)
+                _cgiSockets.insert(std::make_pair(dynamic_cast<CGISocket*>(socket)->getPid(), dynamic_cast<CGISocket*>(socket)));
+        }
         catch (const std::exception& e)
         {
             rmSocket(socket);
@@ -43,11 +61,16 @@ namespace webserv
     void SocketManager::rmSocket(ASocket* socket)
     {
         epoll_ctl(_epollfd, EPOLL_CTL_DEL, socket->getFd(), NULL);
-        _sockets.erase(socket);
+        if (socket->getType() == LISTENING_SOCKET)
+            _lisSockets.erase(socket->getFd());
+        else if (socket->getType() == CLIENT_SOCKET)
+            _cliSockets.erase(socket->getFd());
+        else if (socket->getType() == CGI_SOCKET)
+            _cgiSockets.erase(socket->getFd());
     }
     int SocketManager::modSocket(int fd, epoll_event *event)
         {return (epoll_ctl(_epollfd, EPOLL_CTL_MOD, fd, event));}
-    bool SocketManager::empty() {return (_sockets.empty());}
+    bool SocketManager::empty() {return (_lisSockets.empty() && _cliSockets.empty() &&_cgiSockets.empty());}
     void SocketManager::addToDestroy(ASocket* socket)
     {
         try
@@ -106,6 +129,22 @@ namespace webserv
             socket = static_cast<webserv::ASocket*>(events[i].data.ptr);
             socket->handleEvent(*this, events[i].events);
         }
+        flush();
+        if (_sigChld) deal_sigChld();
+    }
+
+
+    void SocketManager::handle_sigChld(int sig) {(void)sig; _sigChld = 1;}
+    void SocketManager::deal_sigChld()
+    {
+        int status;
+        pid_t result;
+        std::map<int, CGISocket*>::const_iterator it;
+
+        _sigChld = 0;
+        while ((result = waitpid(-1, &status, WNOHANG)) > 0)
+            if ((it = _cgiSockets.find(result)) != _cgiSockets.end())
+                it->second->onExit(status);
     }
 
     std::ostream & SocketManager::print(std::ostream & o) const
@@ -114,10 +153,20 @@ namespace webserv
         o << "SocketManager:" << std::endl;
         o << "epollfd: " << _epollfd << std::endl;
 
-        o << "sockets:" << std::endl;
-        std::set<ASocket*>::const_iterator it;
-        for (it = _sockets.begin(); it != _sockets.end(); ++it)
-            o << **it << std::endl;
+        o << "ListeningSockets:" << std::endl;
+        std::map<int, ListeningSocket*>::const_iterator it;
+        for (it = _lisSockets.begin(); it != _lisSockets.end(); ++it)
+            o << *(it->second) << std::endl;
+        
+        o << "ClientSocket:" << std::endl;
+        std::map<int, ClientSocket*>::const_iterator it2;
+        for (it2 = _cliSockets.begin(); it2 != _cliSockets.end(); ++it2)
+            o << *(it2->second) << std::endl;
+        
+        o << "CGISocket:" << std::endl;
+        std::map<int, CGISocket*>::const_iterator it3;
+        for (it3 = _cgiSockets.begin(); it3 != _cgiSockets.end(); ++it3)
+            o << *(it3->second) << std::endl;
         o << std::endl;
         o << "----------------------------------------------" << std::endl;
 

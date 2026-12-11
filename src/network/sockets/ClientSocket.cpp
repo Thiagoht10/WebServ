@@ -1,5 +1,6 @@
 #include "SocketManager.hpp"
 #include "ClientSocket.hpp"
+#include "CGISocket.hpp"
 #include "ServerConfig.hpp"
 #include "helpersAuto.hpp"
 #include <unistd.h>
@@ -24,6 +25,7 @@ namespace webserv
         , epollrdhup(0)
         , addr_size(sizeof(their_addr))
         , parser(_config->maxBodyBytes)
+        , cgi(0)
     {
         AutoFd sockfd;
         int flags;
@@ -44,7 +46,7 @@ namespace webserv
         try
         {
             if (events & (EPOLLERR | EPOLLHUP))
-                manager.addToDestroy(this);
+                finish(manager);
             else if (events & EPOLLRDHUP)
                 {epollrdhup = 1; changeState(manager, state);}
             else if (events & EPOLLIN)
@@ -82,23 +84,34 @@ namespace webserv
             request = parser.request();
             parser.reset();
             handler_result = handler.handle(request, *_config);
-            if (handler_result.state == HANDLER_CGI_PENDING)
-            {
-                // implement cgi here
-            }
-            else
-            {
-                if (handler_result.state == HANDLER_READY)
-                    response = builder.build(request, handler_result.response);
-                else if (handler_result.state == HANDLER_ERROR)
-                    response = builder.buildError(handler_result.response);
-                changeState(manager, CLIENT_WRITING_RESPONSE);
-            }
+            processHandler(manager);
         }
         else if (result.state == PARSE_ERROR)
         {
             response_data = handler.makeError(result.httpStatus, *_config);
             response = builder.buildError(response_data);
+            changeState(manager, CLIENT_WRITING_RESPONSE);
+        }
+    }
+    void ClientSocket::processHandler(SocketManager &manager)
+    {
+        if (handler_result.state == HANDLER_CGI_PENDING)
+        {
+            AutoFd tempFd(handler_result.cgi.socketFd);
+            AutoPid tempPid(handler_result.cgi.pid);
+            AutoSocketPtr socket(new CGISocket(*_config, handler_result.cgi, this));
+            tempFd.release();
+            tempPid.release();
+            manager.addSocket(socket.ptr);
+            cgi = dynamic_cast<CGISocket*>(socket.ptr);
+            socket.release();
+        }
+        else
+        {
+            if (handler_result.state == HANDLER_READY)
+                response = builder.build(request, handler_result.response);
+            else if (handler_result.state == HANDLER_ERROR)
+                response = builder.buildError(handler_result.response);
             changeState(manager, CLIENT_WRITING_RESPONSE);
         }
     }
@@ -111,7 +124,7 @@ namespace webserv
         if (response.bytes.empty())
         {
             if (response.closeAfterSend || epollrdhup)
-                manager.addToDestroy(this);
+                finish(manager);
             else
                 changeState(manager, CLIENT_READING_REQUEST);
         }
@@ -142,17 +155,30 @@ namespace webserv
         if (state == CLIENT_READING_REQUEST
             || state == CLIENT_WRITING_RESPONSE)
         {
-            manager.addToDestroy(this);
+            finish(manager);
         }
         else if (state == CLIENT_PROCESSING_REQUEST
             || state == CLIENT_WAITING_CGI)
         {
-            // implement cancel cgi here
-            response_data = handler.makeError(500, *_config);
-            response = builder.buildError(response_data);
-            changeState(manager, CLIENT_WRITING_RESPONSE);
+            if (cgi)
+            {
+                handler.onCgiFailure(CGI_CANCELLED);
+                cgi->finish(manager);
+            }
+            else
+            {
+                response_data = handler.makeError(500, *_config);
+                response = builder.buildError(response_data);
+                changeState(manager, CLIENT_WRITING_RESPONSE);
+            }
         }
         throw std::runtime_error(msg);
+    }
+    void ClientSocket::finish(SocketManager &manager)
+    {
+        manager.addToDestroy(this);
+        if (cgi)
+            manager.addToDestroy(cgi);
     }
 
     std::ostream & ClientSocket::print(std::ostream & o) const

@@ -20,6 +20,20 @@ namespace webserv
         AutoFd & operator=(const AutoFd &);
     };
 
+    class AutoPid
+    {
+    public:
+        int pid;
+
+        AutoPid(int _pid = 0);
+        ~AutoPid();
+        int release();
+    
+    private:
+        AutoPid(const AutoPid &);
+        AutoPid & operator=(const AutoPid &);
+    };
+
     class AutoSocketPtr
     {
     public:

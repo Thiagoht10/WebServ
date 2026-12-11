@@ -3,21 +3,28 @@
 
 #include <vector>
 #include <set>
+#include <map>
 #include <iostream>
 #include <sys/epoll.h>
+#include <csignal>
 
 namespace webserv
 {
     class ServerConfig;
-    class ListeningSocket;
     class ASocket;
+    class ListeningSocket;
+    class ClientSocket;
+    class CGISocket;
 
     class SocketManager
     {
     private:
-        std::set<ASocket*>  _sockets;
-        std::set<ASocket*>  _toDestroy;
-        int                 _epollfd;
+        int                             _epollfd;
+        static volatile sig_atomic_t    _sigChld;
+        std::map<int, ListeningSocket*> _lisSockets;
+        std::map<int, ClientSocket*>    _cliSockets;
+        std::map<int, CGISocket*>       _cgiSockets;
+        std::set<ASocket*>              _toDestroy;
 
         SocketManager(const SocketManager &); //not to implement
         SocketManager & operator=(const SocketManager &); //not to implement
@@ -35,6 +42,9 @@ namespace webserv
     
         void    create_lis_sockets(std::vector<ServerConfig> &serversConfigs);
         void    handleEvents();
+
+        static void handle_sigChld(int sig);
+        void        deal_sigChld();
 
         std::ostream & print(std::ostream & o) const;
     };
