@@ -23,7 +23,7 @@ namespace webserv
         return (name == expected);
     }
 
-    bool    HttpParser::compareTwoStringsCaseInsensitive(std::string str, const std::string& expected) const {
+    bool    HttpParser::compareTwoStringsCaseInsensitive(std::string str, const std::string& expected) {
         for (std::size_t i = 0; i < str.size(); i++)
             str[i] = std::toupper(static_cast<unsigned char>(str[i]));
         return (str == expected);

@@ -4,27 +4,50 @@
 namespace webserv
 {
     SerializedResponse  HttpResponseBuilder::build(const    HttpRequest& request, const ResponseData& response) const {
-        HttpHeaders::const_iterator it;
         SerializedResponse result;
         std::ostringstream statusLine;
+        bool    closeConnection = !request.keepAlive || response.closeConnection;
 
         statusLine  << request.version << " "
                     << response.statusCode << " "
                     << getStatusPhrase(response.statusCode) << "\r\n";
         result.bytes = statusLine.str();
 
-        it = response.headers.begin();
-        for (it; it != response.headers.end(); ++it)
+        for (HttpHeaders::const_iterator it = response.headers.begin(); 
+            it != response.headers.end(); ++it)
         {
             if (!HttpParser::isHeaderName(it->name, "CONTENT-LENGTH")
                 && !HttpParser::isHeaderName(it->name, "CONNECTION"))
             {
                 result.bytes.append(it->name);
-                result.bytes.append(" ");
+                result.bytes.append(": ");
                 result.bytes.append(it->value);
                 result.bytes.append("\r\n");
             }
         }
+
+        result.bytes.append("Content-Length: ");
+        {
+            std::ostringstream length;
+            length << response.body.size();
+            result.bytes.append(length.str());
+        }
+        result.bytes.append("\r\n");
+
+        if (closeConnection)
+            result.bytes.append("Connection: close\r\n");
+        else if (request.version == "HTTP/1.0")
+            result.bytes.append("Connection: keep-alive\r\n");
+        
+        result.bytes.append("\r\n");
+        
+        if (!HttpParser::compareTwoStringsCaseInsensitive(request.method, "HEAD")
+            && response.statusCode != 204
+            && response.statusCode != 304
+            && (response.statusCode < 100 || response.statusCode >= 200))
+                result.bytes.append(response.body);
+        result.closeAfterSend = closeConnection;
+        return result;
     }
 
     SerializedResponse  HttpResponseBuilder::buildError(int statusCode, bool closeConnection) const {
