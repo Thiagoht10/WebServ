@@ -1,4 +1,5 @@
 #include "CGIPreparation.hpp"
+#include "Utils.hpp"
 #include <sstream>
 
 namespace webserv
@@ -16,17 +17,7 @@ namespace webserv
         const std::map<std::string, std::string>& interpretesMap = 
             route.config->cgiInterpreters;
     
-        size_t      dot;
-        size_t      slash;
-        std::string extension;
-
-        slash = path.find_last_of('/');
-        dot = path.find_last_of('.');
-
-        if (dot == std::string::npos || (slash != std::string::npos && dot < slash))
-            return result;
-
-        extension = path.substr(dot);
+        std::string extension = getFileExtension(path);
 
         std::map<std::string, std::string>::const_iterator it;
 
@@ -37,30 +28,6 @@ namespace webserv
         result = it->second;
 
         return result;
-    }
-
-    std::string CGIPreparation::convertToLower(const std::string& str)
-    {
-        std::string result;
-
-        for (size_t i = 0; i < str.size(); i++)
-        {
-            result += static_cast<char>(std::tolower(static_cast<unsigned char>(str[i])));
-        }
-
-        return result;
-    }
-
-    std::string CGIPreparation::convertToUpper(const std::string& str)
-    {
-        std::string result;
-
-        for (size_t i = 0; i < str.size(); i++)
-        {
-            result += static_cast<char>(std::toupper(static_cast<unsigned char>(str[i])));
-        }
-
-        return result;        
     }
 
     std::string CGIPreparation::getScriptDirectory(const std::string& path)

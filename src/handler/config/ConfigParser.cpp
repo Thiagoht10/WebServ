@@ -1,6 +1,6 @@
 #include "ConfigParser.hpp"
 #include "ServerParser.hpp"
-#include "ConfigAux.hpp"
+#include "Utils.hpp"
 #include <stdexcept>
 #include <sstream>
 
@@ -20,8 +20,8 @@ namespace webserv
                 throw std::runtime_error(error.str());
             }
 
-            ServerParser                parser;
-            ServerConfig server = parser.parse(input);
+            ServerParser    parser;
+            ServerConfig    server = parser.parse(input);
             servers.push_back(server);
         }
 
@@ -43,7 +43,7 @@ namespace webserv
                 {
                     for (size_t b = 0; b < servers[j].listeners.size(); b++)
                     {
-                        if (listenersConflit(servers[i].listeners[a],
+                        if (listenersConflict(servers[i].listeners[a],
                                 servers[j].listeners[b]))
                         {
                             throw std::runtime_error(

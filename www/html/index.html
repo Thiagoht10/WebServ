@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Webserv Lab — HTTP server testing dashboard">
+    <title>Webserv Lab | HTTP Server Testing Suite</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/script.js" defer></script>
+</head>
+<body>
+    <!-- Local SVG icons: no CDN, JavaScript or external font required. -->
+    <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+        <symbol id="icon-server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></symbol>
+        <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
+        <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+        <symbol id="icon-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></symbol>
+        <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 3 6.7M3 4v8h8"/></symbol>
+        <symbol id="icon-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v7L4 19a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M7 15h10"/></symbol>
+        <symbol id="icon-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+        <symbol id="icon-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></symbol>
+        <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+        <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+        <symbol id="icon-send" viewBox="0 0 24 24"><path d="m3 3 18 9-18 9 4-9-4-9Zm4 9h14"/></symbol>
+        <symbol id="icon-delete" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+        <symbol id="icon-file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7l-5-5Zm0 0v5h5M9 12l-2 2 2 2m6-4 2 2-2 2"/></symbol>
+        <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5"/></symbol>
+        <symbol id="icon-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></symbol>
+        <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 7V5h7l3 3h8v12H3Z"/></symbol>
+        <symbol id="icon-redirect" viewBox="0 0 24 24"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></symbol>
+        <symbol id="icon-warning" viewBox="0 0 24 24"><path d="m12 3 10 18H2L12 3Zm0 6v5m0 3h.01"/></symbol>
+        <symbol id="icon-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+        <symbol id="icon-disk" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18m-14 3h.01m4 0h.01"/></symbol>
+        <symbol id="icon-activity" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+        <symbol id="icon-network" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5H5v5m7-5h7v5"/></symbol>
+        <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+        <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></symbol>
+    </svg>
+    <header class="site-header">
+        <div class="shell header-inner">
+            <div class="brand">
+                <div class="brand-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-server"/></svg></div>
+                <div><h1>Webserv Lab</h1><p>HTTP Server Testing Suite</p></div>
+            </div>
+            <span class="tag" id="server-status"><span class="dot"></span> Not tested</span>
+        </div>
+    </header>
+    <main class="shell">
+        <div class="server-bar">
+            <div class="server-address"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-globe"/></svg><code id="server-address">http://localhost:8080</code></div>
+            <span class="server-version">C++98 · HTTP Server</span>
+        </div>
+
+        <!-- CSS-only navigation. The HTTP test buttons are JavaScript hooks. -->
+        <input class="sr-only" type="radio" name="main-tab" id="tab-overview" checked aria-label="Overview">
+        <input class="sr-only" type="radio" name="main-tab" id="tab-requests" aria-label="Requests">
+        <input class="sr-only" type="radio" name="main-tab" id="tab-logs" aria-label="Logs">
+        <nav class="tabs" aria-label="Dashboard navigation">
+            <label for="tab-overview"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-grid"/></svg> Overview</label>
+            <label for="tab-requests"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-send"/></svg> Requests</label>
+            <label for="tab-logs"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-terminal"/></svg> Logs</label>
+        </nav>
+
+        <section class="tab-panel" id="overview" aria-labelledby="overview-title">
+            <div class="section-heading">
+                <div><h2 id="overview-title">Server overview</h2><p>Test your Webserv implementation, one request at a time.</p></div>
+                <div class="actions">
+                    <button class="btn btn-outline" type="button" id="reset-tests" data-action="reset"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-reset"/></svg> Reset</button>
+                    <button class="btn btn-primary" type="button" id="run-all-tests" data-action="run-all"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> Run All Tests</button>
+                </div>
+            </div>
+            <div class="stats-grid" aria-live="polite">
+                <div class="stat">
+                    <div class="stat-top"><span>Total tests</span><svg class="icon " aria-hidden="true"><use href="#icon-flask"/></svg></div>
+                    <div class="stat-value " id="stat-total">16</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-top"><span>Passed</span><svg class="icon green" aria-hidden="true"><use href="#icon-check"/></svg></div>
+                    <div class="stat-value green" id="stat-passed">00</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-top"><span>Failed</span><svg class="icon red" aria-hidden="true"><use href="#icon-x"/></svg></div>
+                    <div class="stat-value red" id="stat-failed">00</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-top"><span>Pending</span><svg class="icon yellow" aria-hidden="true"><use href="#icon-clock"/></svg></div>
+                    <div class="stat-value yellow" id="stat-pending">16</div>
+                </div>
+            </div>
+            <div class="panel progress-panel">
+                <div class="progress-heading"><h3>Test progress</h3><span class="blue" id="progress-percent">0%</span></div>
+                <div class="progress-track" id="test-progress" role="progressbar" aria-label="Test progress" aria-valuemin="0" aria-valuemax="16" aria-valuenow="0">
+                    <div class="progress-passed" id="progress-passed"></div>
+                    <div class="progress-failed" id="progress-failed"></div>
+                </div>
+                <div class="progress-caption"><span id="progress-count">0 of 16 tests executed</span><span id="success-rate">Success rate: —</span></div>
+            </div>
+
+            <input type="radio" class="sr-only" name="test-filter" id="filter-all" checked aria-label="All tests">
+            <input type="radio" class="sr-only" name="test-filter" id="filter-passed" aria-label="Passed tests">
+            <input type="radio" class="sr-only" name="test-filter" id="filter-failed" aria-label="Failed tests">
+            <input type="radio" class="sr-only" name="test-filter" id="filter-pending" aria-label="Pending tests">
+            <div class="section-heading tests-heading">
+                <div><h2>Individual tests</h2><p>Run a single test or execute the entire suite.</p></div>
+                <div class="filters" aria-label="Filter tests">
+                    <label class="filter" for="filter-all">All</label>
+                    <label class="filter" for="filter-passed">Passed</label>
+                    <label class="filter" for="filter-failed">Failed</label>
+                    <label class="filter" for="filter-pending">Pending</label>
+                </div>
+            </div>
+            <div class="test-grid" id="test-grid">
+                <article class="test-card" id="test-get" data-test="get" data-status="pending" data-method="GET" data-expected="200">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-download"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>GET Request</h3>
+                    <div class="request-line">
+                        <span class="method method-get">GET</span>
+                        <code class="request-path">/index.html</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">200</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="get" aria-label="Run test: GET Request">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-post" data-test="post" data-status="pending" data-method="POST" data-expected="201">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-send"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>POST Request</h3>
+                    <div class="request-line">
+                        <span class="method method-post">POST</span>
+                        <code class="request-path">/uploads/</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">201</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="post" aria-label="Run test: POST Request">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-delete" data-test="delete" data-status="pending" data-method="DELETE" data-expected="204">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-delete"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>DELETE Request</h3>
+                    <div class="request-line">
+                        <span class="method method-delete">DELETE</span>
+                        <code class="request-path">/uploads/test.txt</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">204</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="delete" aria-label="Run test: DELETE Request">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-static" data-test="static" data-status="pending" data-method="GET" data-expected="200">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-file"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>Static Files</h3>
+                    <div class="request-line">
+                        <span class="method method-get">GET</span>
+                        <code class="request-path">/assets/style.css</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">200</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="static" aria-label="Run test: Static Files">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-upload" data-test="upload" data-status="pending" data-method="POST" data-expected="201">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-upload"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>File Upload</h3>
+                    <div class="request-line">
+                        <span class="method method-post">POST</span>
+                        <code class="request-path">/uploads/</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">201</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="upload" aria-label="Run test: File Upload">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-cgi" data-test="cgi" data-status="pending" data-method="GET" data-expected="200">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-terminal"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>CGI Execution</h3>
+                    <div class="request-line">
+                        <span class="method method-get">GET</span>
+                        <code class="request-path">/cgi-bin/test.py</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">200</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="cgi" aria-label="Run test: CGI Execution">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-autoindex" data-test="autoindex" data-status="pending" data-method="GET" data-expected="200">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-folder"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>Autoindex</h3>
+                    <div class="request-line">
+                        <span class="method method-get">GET</span>
+                        <code class="request-path">/files/</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">200</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="autoindex" aria-label="Run test: Autoindex">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-redirect" data-test="redirect" data-status="pending" data-method="GET" data-expected="301">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-redirect"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>Redirection</h3>
+                    <div class="request-line">
+                        <span class="method method-get">GET</span>
+                        <code class="request-path">/redirect</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">301</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="redirect" aria-label="Run test: Redirection">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-not-found" data-test="not-found" data-status="pending" data-method="GET" data-expected="404">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-warning"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>Not Found</h3>
+                    <div class="request-line">
+                        <span class="method method-get">GET</span>
+                        <code class="request-path">/not-found.html</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">404</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="not-found" aria-label="Run test: Not Found">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-method" data-test="method" data-status="pending" data-method="POST" data-expected="405">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-shield"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>Method Not Allowed</h3>
+                    <div class="request-line">
+                        <span class="method method-post">POST</span>
+                        <code class="request-path">/readonly/</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">405</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="method" aria-label="Run test: Method Not Allowed">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-body-limit" data-test="body-limit" data-status="pending" data-method="POST" data-expected="413">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-disk"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>Body Size Limit</h3>
+                    <div class="request-line">
+                        <span class="method method-post">POST</span>
+                        <code class="request-path">/uploads/</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">413</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="body-limit" aria-label="Run test: Body Size Limit">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-concurrency" data-test="concurrency" data-status="pending" data-method="GET" data-expected="200">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-activity"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>Concurrent Requests</h3>
+                    <div class="request-line">
+                        <span class="method method-get">GET</span>
+                        <code class="request-path">50 parallel requests</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">200</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="concurrency" aria-label="Run test: Concurrent Requests">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-ports" data-test="ports" data-status="pending" data-method="GET" data-expected="200">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-network"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>Multiple Ports</h3>
+                    <div class="request-line">
+                        <span class="method method-get">GET</span>
+                        <code class="request-path">:8081/index.html</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">200</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="ports" aria-label="Run test: Multiple Ports">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-index" data-test="index" data-status="pending" data-method="GET" data-expected="200">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-folder"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>Directory Index</h3>
+                    <div class="request-line">
+                        <span class="method method-get">GET</span>
+                        <code class="request-path">/pages/</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">200</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="index" aria-label="Run test: Directory Index">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-forbidden" data-test="forbidden" data-status="pending" data-method="GET" data-expected="403">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-lock"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>Forbidden Resource</h3>
+                    <div class="request-line">
+                        <span class="method method-get">GET</span>
+                        <code class="request-path">/private/</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">403</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="forbidden" aria-label="Run test: Forbidden Resource">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <article class="test-card" id="test-error-page" data-test="error-page" data-status="pending" data-method="GET" data-expected="404">
+                    <div class="card-top">
+                        <span class="test-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#icon-warning"/></svg></span>
+                        <svg class="icon state-icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+                    </div>
+                    <h3>Custom Error Page</h3>
+                    <div class="request-line">
+                        <span class="method method-get">GET</span>
+                        <code class="request-path">/missing.html</code>
+                    </div>
+                    <dl class="test-details">
+                        <dt>Expected</dt><dd class="expected-code">404</dd>
+                        <dt>Received</dt><dd class="received-code">—</dd>
+                    </dl>
+                    <div class="test-status">
+                        <span class="status-label">PENDING</span>
+                        <span class="response-time">—</span>
+                    </div>
+                    <button class="btn btn-outline btn-block" type="button" data-action="run-test" data-test="error-page" aria-label="Run test: Custom Error Page">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-play"/></svg> <span>Run Test</span>
+                    </button>
+                </article>
+                <p class="empty-filter">No tests in this category.</p>
+            </div>
+        </section>
+
+        <section class="tab-panel" id="requests" aria-labelledby="requests-title">
+            <div class="section-heading"><div><h2 id="requests-title">HTTP Request Builder</h2><p>Configure a custom request and inspect the response.</p></div></div>
+            <div class="request-layout">
+                <form class="panel" id="request-form">
+                    <h3>Request</h3>
+                    <label class="field-label" for="request-path">Method &amp; resource</label>
+                    <div class="input-row">
+                        <select id="request-method" name="method" aria-label="HTTP method">
+                            <option>GET</option><option>POST</option><option>DELETE</option>
+                        </select>
+                        <input id="request-path" name="path" value="/index.html" placeholder="/index.html" spellcheck="false">
+                    </div>
+                    <label class="field-label" for="request-headers">Request headers (one per line)</label>
+                    <textarea id="request-headers" name="headers" rows="4" spellcheck="false" placeholder="Accept: */*">Accept: */*</textarea>
+                    <label class="field-label" for="request-body">Request body (for methods that accept a body)</label>
+                    <textarea id="request-body" name="body" rows="6" spellcheck="false" placeholder="Enter request content..."></textarea>
+                    <button class="btn btn-primary btn-block" type="button" id="send-request" data-action="send-request"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-send"/></svg> Send Request</button>
+                </form>
+                <div class="panel" aria-live="polite">
+                    <h3>Response</h3>
+                    <div class="response-meta"><span class="tag" id="response-status">Status: —</span><span class="tag" id="response-time">Time: —</span><span class="tag" id="response-size">Size: —</span></div>
+                    <p class="field-label">Response headers</p>
+                    <pre class="console" id="response-headers">No response yet.</pre>
+                    <p class="field-label">Response body</p>
+                    <pre class="console" id="response-body">No response yet.</pre>
+                </div>
+            </div>
+        </section>
+
+        <section class="tab-panel" id="logs" aria-labelledby="logs-title">
+            <div class="section-heading">
+                <div><h2 id="logs-title">Test execution logs</h2><p>Inspect the results of your HTTP tests.</p></div>
+                <div class="actions">
+                    <button class="btn btn-outline" type="button" id="copy-logs" data-action="copy-logs"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-copy"/></svg> Copy</button>
+                    <button class="btn btn-outline" type="button" id="clear-logs" data-action="clear-logs"><svg class="icon icon-sm" aria-hidden="true"><use href="#icon-delete"/></svg> Clear</button>
+                </div>
+            </div>
+            <div class="panel">
+                <pre class="console logs-console" id="test-logs" role="log" aria-live="polite">Webserv Lab — Test console
+
+No tests executed. Start a test from the Overview tab.</pre>
+            </div>
+        </section>
+        <footer class="footer"><span>42 School · Webserv Project</span><span>Webserv Lab v1.0.0</span></footer>
+    </main>
+</body>
+</html>

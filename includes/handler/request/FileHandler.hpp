@@ -29,8 +29,6 @@ namespace webserv
         std::string scapeHtml(const std::string& name);
         std::string getContentType(const std::string& path);
         std::string mountHtml(std::string list);
-        std::string convertToLower(const std::string& str);
-        std::string trim(const std::string& value);
         bool    verifyContentType(const HttpRequest& request);
         bool    verifyFileName(const ResolvedRoute& route, std::string& fileName);
         bool    mountPath( const ResolvedRoute& route, const std::string& fileName,

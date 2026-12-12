@@ -1,5 +1,5 @@
 #include "RouteParser.hpp"
-#include "ConfigAux.hpp"
+#include "Utils.hpp"
 #include <cctype>
 #include <sstream>
 
@@ -280,11 +280,8 @@ namespace webserv
         if (tokenCode.value == ";")
             throwExpect(tokenCode, "return: expected a redirect status code and a target path");
 
-        for (size_t i = 0; i < tokenCode.value.size(); i++)
-        {
-            if (!std::isdigit(static_cast<unsigned char>(tokenCode.value[i])))
-                throwExpect(tokenCode, "return: status code must contain only decimal digits");
-        }
+        if (!onlyDigit(tokenCode.value))
+            throwExpect(tokenCode, "return: status code must contain only decimal digits");
 
         int code;
         std::stringstream stream(tokenCode.value);

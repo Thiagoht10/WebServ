@@ -2,6 +2,7 @@
 #include "ServerConfig.hpp"
 #include "RouteResolver.hpp"
 #include "FileHandler.hpp"
+#include "Utils.hpp"
 #include <sstream>
 #include <fstream>
 #include <stdlib.h>
@@ -10,47 +11,15 @@ namespace webserv
 {
     namespace
     {
-        std::string    trim(const std::string& value)
-        {
-            std::string filteredValue;
-            size_t  first = value.find_first_not_of(" \t");
-
-            if (first == value.npos)
-                return filteredValue;
-
-            size_t  last = value.find_last_not_of(" \t");
-
-            filteredValue = value.substr(first, last - first + 1);
-
-            return filteredValue;
-        }
-
-        std::string convertToLower(const std::string& str)
-        {
-            std::string result;
-
-            for (size_t i = 0; i < str.size(); i++)
-            {
-                result += static_cast<char>(std::tolower(static_cast<unsigned char>(str[i])));
-            }
-
-            return result;
-        }
-
         bool    isCGI(const ResolvedRoute& route)
         {
             std::string path = route.phisicalPath;
+            std::string extension = getFileExtension(path);
 
-            size_t slash = path.find_last_of('/');
-            size_t dot = path.find_last_of('.');
+            const std::map<std::string, std::string>& interpreters = route.config->cgiInterpreters;
 
-            if (dot != path.npos && (slash == path.npos || dot > slash))
-            {
-                const std::map<std::string, std::string>& interpreters = route.config->cgiInterpreters;
-
-                if (interpreters.find(path.substr(dot)) != interpreters.end())
-                    return true;
-            }
+            if (interpreters.find(extension) != interpreters.end())
+                return true;
 
             return false;
         }
@@ -100,8 +69,7 @@ namespace webserv
                     std::string code;
 
                     ss >> code;
-                    if (code.size() != 3
-                            || code.find_first_not_of("0123456789") != std::string::npos)
+                    if (code.size() != 3 || !onlyDigit(code))
                         return false;
 
                     int status;
@@ -212,6 +180,7 @@ namespace webserv
         {
             _impl->config = config;
             result = cgi.start(request, _impl->route);
+            
             if (result.state == HANDLER_ERROR)
                 result.response = makeError(result.response.statusCode, config);
 

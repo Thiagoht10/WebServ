@@ -1,6 +1,6 @@
 #include "FileHandler.hpp"
+#include "Utils.hpp"
 #include <cerrno>
-#include <cctype>
 #include <fcntl.h>
 #include <unistd.h>
 #include <dirent.h>
@@ -76,14 +76,10 @@ namespace webserv
 
     int FileHandler::serveDirectory(ResourceData& data, const ResolvedRoute& route)
     {
-        std::string pathFile = route.phisicalPath;
-
+        
         if (!route.config->indexFile.empty())
         {
-            if (!pathFile.empty() && pathFile[pathFile.size() - 1] != '/')
-                pathFile += '/';
-            
-            pathFile += route.config->indexFile;
+            std::string pathFile = joinPath(route.phisicalPath, route.config->indexFile);
 
             ResolvedRoute routeTpm = route;
             routeTpm.phisicalPath = pathFile;
@@ -127,12 +123,7 @@ namespace webserv
                 if (name == "." || name == "..")
                     continue;
                 
-                std::string link = encodePath(route.path);
-
-                if (!link.empty() && link[link.size() - 1] != '/')
-                    link += '/';
-
-                link += encodeUrlSegment(name);
+                std::string link = joinPath(encodePath(route.path), encodeUrlSegment(name));
 
                 list << "<li><a href=\"" << scapeHtml(link) << "\">"
                     << scapeHtml(name) << "</a></li>";
@@ -229,8 +220,6 @@ namespace webserv
     {
         std::string result;
         std::string extension;
-        size_t dot;
-        size_t slash;
 
         struct MimeType
         {
@@ -248,13 +237,7 @@ namespace webserv
             {".jpeg", "image/jpeg"}
         };
 
-        dot = path.find_last_of('.');
-        slash = path.find_last_of('/');
-
-        if (dot == path.npos || (slash != path.npos && dot < slash))
-            return "application/octet-stream";
-
-        extension = path.substr(dot);
+        extension = getFileExtension(path);
 
         size_t count = sizeof(types) / sizeof(types[0]);
 
@@ -294,33 +277,6 @@ namespace webserv
             return serveDirectory(data, route);
 
         return 0;
-    }
-
-    std::string FileHandler::convertToLower(const std::string& str)
-    {
-        std::string result;
-
-        for (size_t i = 0; i < str.size(); i++)
-        {
-            result += static_cast<char>(std::tolower(static_cast<unsigned char>(str[i])));
-        }
-
-        return result;
-    }
-
-    std::string    FileHandler::trim(const std::string& value)
-    {
-        std::string filteredValue;
-        size_t  first = value.find_first_not_of(" \t");
-
-        if (first == value.npos)
-            return filteredValue;
-
-        size_t  last = value.find_last_not_of(" \t");
-        
-        filteredValue = value.substr(first, last - first + 1);
-        
-        return filteredValue;
     }
 
     bool FileHandler::verifyContentType(const HttpRequest& request)
@@ -368,17 +324,10 @@ namespace webserv
     bool    FileHandler::mountPath(const ResolvedRoute& route, const std::string& fileName,
             std::string& path)
     {
-        std::string result = route.config->uploadDirectory;
-
-        if (result.empty())
+        if (route.config->uploadDirectory.empty())
             return false;
 
-        if (result[result.size() - 1] != '/')
-            result += '/';
-
-        result += fileName;
-
-        path = result;
+        path = joinPath(route.config->uploadDirectory, fileName);
         return true;
     }
 

@@ -10,14 +10,6 @@
 
 namespace
 {
-    // Temporario: visualizar a saida do lexer enquanto o parser esta em desenvolvimento.
-    /* void printTokens(const std::vector<webserv::Token>& tokens)
-    {
-        for (std::size_t i = 0; i < tokens.size(); ++i)
-            std::cout << "linha " << tokens[i].line
-                      << ": [" << tokens[i].value << "]\n";
-    } */
-
     std::string readFile(const std::string& path)
     {
         struct stat info;
@@ -53,8 +45,6 @@ namespace webserv
         std::vector<Token> tokens = lexer.tokenizer(content);
 
         TokenStream input(tokens);
-        //printTokens(tokens);
-        // Temporario: o parser ainda nao produz ServerConfig.
 
         ConfigParser parser;
 

@@ -1,6 +1,6 @@
 #include "ServerParser.hpp"
 #include "RouteParser.hpp"
-#include "ConfigAux.hpp"
+#include "Utils.hpp"
 #include <sstream>
 #include <stdexcept>
 #include <cctype>
@@ -13,19 +13,6 @@ namespace webserv
     {}
 
     ServerParser::~ServerParser(){}
-
-    bool    ServerParser::onlyDigit(const std::string& value) const
-    {
-        if (value.empty())
-            return false;
-
-        for (size_t i = 0; i < value.size(); ++i)
-        {
-            if (!std::isdigit(static_cast<unsigned char>(value[i])))
-                return false;
-        }
-        return true;
-    }
 
     ServerConfig    ServerParser::parse(TokenStream& input)
     {
@@ -216,7 +203,7 @@ namespace webserv
         {
             for (size_t j = i + 1; j < server.listeners.size(); j++)
             {
-                if (listenersConflit(server.listeners[i], server.listeners[j]))
+                if (listenersConflict(server.listeners[i], server.listeners[j]))
                     throwExpect(input.peek(), "listen: there is a listen conflict");
             }
         }

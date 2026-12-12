@@ -25,8 +25,6 @@ namespace webserv
     {
     private:
         std::string getInterpreter(const ResolvedRoute& route) const;
-        std::string convertToLower(const std::string& str);
-        std::string convertToUpper(const std::string& str);
         std::string getScriptDirectory(const std::string& path);
         std::string getScript(const std::string& path);
         std::string prepareVariableNames(const std::string& name);
