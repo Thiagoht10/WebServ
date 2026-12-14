@@ -22,7 +22,7 @@ int main(int argc, char *argv[])
 
         std::cout << "Initial State:" << std::endl;//
         std::cout << manager << std::endl;//
-        while (!manager.empty())
+        while (!manager.isEmpty())
         {
             std::cout << "Calling handleEvents:" << std::endl;//
             manager.handleEvents();

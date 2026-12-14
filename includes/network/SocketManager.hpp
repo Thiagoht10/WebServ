@@ -1,12 +1,16 @@
 #ifndef WEBSERV_HPP
 # define WEBSERV_HPP
 
-#include <vector>
-#include <set>
-#include <map>
-#include <iostream>
-#include <sys/epoll.h>
-#include <csignal>
+# include <map>
+# include <set>
+# include <vector>
+# include <iostream>
+# include <csignal>
+# include <sys/epoll.h>
+
+# define EVENTS_PER_LOOP SOMAXCONN
+# define CLIENTS_SOFT_LIMIT 2000
+# define CLIENTS_HARD_LIMIT 3000
 
 namespace webserv
 {
@@ -36,15 +40,34 @@ namespace webserv
         void    addSocket(ASocket* socket);
         void    rmSocket(ASocket* socket);
         int     modSocket(int fd, epoll_event *event);
-        bool    empty();
         void    addToDestroy(ASocket* socket);
         void    flush();
+        bool    isEmpty();
     
         void    create_lis_sockets(std::vector<ServerConfig> &serversConfigs);
         void    handleEvents();
 
         static void handle_sigChld(int sig);
         void        deal_sigChld();
+    
+		class MessageException : public std::runtime_error
+		{
+            public:
+            MessageException(const std::string& msg);
+            const char *what() const throw();
+        };
+		class MemoryException : public std::runtime_error
+		{
+            public:
+            MemoryException(const std::string& msg);
+            const char *what() const throw();
+        };
+		class CriticalException : public std::runtime_error
+		{
+            public:
+            CriticalException(const std::string& msg);
+            const char *what() const throw();
+        };
 
         std::ostream & print(std::ostream & o) const;
     };

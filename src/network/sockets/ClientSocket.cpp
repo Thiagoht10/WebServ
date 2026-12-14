@@ -87,11 +87,7 @@ namespace webserv
             processHandler(manager);
         }
         else if (result.state == PARSE_ERROR)
-        {
-            response_data = handler.makeError(result.httpStatus, *_config);
-            response = builder.buildError(response_data);
-            changeState(manager, CLIENT_WRITING_RESPONSE);
-        }
+            makeError(manager, result.httpStatus);
     }
     void ClientSocket::processHandler(SocketManager &manager)
     {
@@ -99,7 +95,7 @@ namespace webserv
         {
             AutoFd tempFd(handler_result.cgi.socketFd);
             AutoPid tempPid(handler_result.cgi.pid);
-            AutoSocketPtr socket(new CGISocket(*_config, handler_result.cgi, this));
+            AutoSocketPtr socket(new CGISocket(*_config, this, handler_result.cgi, request.body));
             tempFd.release();
             tempPid.release();
             manager.addSocket(socket.ptr);
@@ -136,11 +132,10 @@ namespace webserv
         state = tempState;
         if (state == CLIENT_READING_REQUEST)
             events = EPOLLIN;
-        else if (state == CLIENT_PROCESSING_REQUEST
-            || state == CLIENT_WAITING_CGI)
-            events = 0;
         else if (state == CLIENT_WRITING_RESPONSE)
             events = EPOLLOUT;
+        else
+            events = 0;
         if (!epollrdhup)
             events |= EPOLLRDHUP;
         if(events != _event.events)
@@ -161,21 +156,21 @@ namespace webserv
             || state == CLIENT_WAITING_CGI)
         {
             if (cgi)
-            {
-                handler.onCgiFailure(CGI_CANCELLED);
-                cgi->finish(manager);
-            }
+                cgi->finish(manager, true, CGI_CANCELLED);
             else
-            {
-                response_data = handler.makeError(500, *_config);
-                response = builder.buildError(response_data);
-                changeState(manager, CLIENT_WRITING_RESPONSE);
-            }
+                makeError(manager, 500);
         }
         throw std::runtime_error(msg);
     }
+    void ClientSocket::makeError(SocketManager &manager, int statusCode)
+    {
+        response_data = handler.makeError(statusCode, *_config);
+        response = builder.buildError(response_data);
+        changeState(manager, CLIENT_WRITING_RESPONSE);
+    }
     void ClientSocket::finish(SocketManager &manager)
     {
+        state = CLIENT_CLOSING;
         manager.addToDestroy(this);
         if (cgi)
             manager.addToDestroy(cgi);

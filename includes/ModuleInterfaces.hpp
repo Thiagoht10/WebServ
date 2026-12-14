@@ -331,82 +331,82 @@ namespace webserv
     // WAITING_CGI: acompanhar socket CGI e processo sem parar os outros clientes.
     // WRITING_RESPONSE: enviar outgoing.bytes a partir de bytesSent.
     // CLOSING: remover eventos e libertar recursos da ligacao.
-    enum ClientState
-    {
-        CLIENT_READING_REQUEST,
-        CLIENT_PROCESSING_REQUEST,
-        CLIENT_WAITING_CGI,
-        CLIENT_WRITING_RESPONSE
-    };
+    // enum ClientState
+    // {
+    //     CLIENT_READING_REQUEST,
+    //     CLIENT_PROCESSING_REQUEST,
+    //     CLIENT_WAITING_CGI,
+    //     CLIENT_WRITING_RESPONSE
+    // };
 
-    // PARTICIPANTE 1. Uma instancia por ligacao; inicializar via construtor.
-    // Mantem bytes nao consumidos pelo parser para a proxima requisicao.
-    // Nesta interface, processa uma requisicao de cada vez por ligacao.
-    class ClientContext
-    {
-    public:
-        // Assume a posse do socket fornecido. Inicializa estado, FDs e
-        // contadores; a implementacao do destrutor deve libertar recursos.
-        // Guarda a configuracao do listener e inicializa parser com
-        // config.maxBodyBytes. A configuracao deve sobreviver ao cliente.
-        ClientContext(int socketFd, const ServerConfig& config);
-        ~ClientContext();
+    // // PARTICIPANTE 1. Uma instancia por ligacao; inicializar via construtor.
+    // // Mantem bytes nao consumidos pelo parser para a proxima requisicao.
+    // // Nesta interface, processa uma requisicao de cada vez por ligacao.
+    // class ClientContext
+    // {
+    // public:
+    //     // Assume a posse do socket fornecido. Inicializa estado, FDs e
+    //     // contadores; a implementacao do destrutor deve libertar recursos.
+    //     // Guarda a configuracao do listener e inicializa parser com
+    //     // config.maxBodyBytes. A configuracao deve sobreviver ao cliente.
+    //     ClientContext(int socketFd, const ServerConfig& config);
+    //     ~ClientContext();
 
-        // Ponteiro nao proprietario, sempre valido; nao apagar nem substituir.
-        const ServerConfig* config;
-        // Ligacao TCP com o cliente; nao confundir com cgi.socketFd.
-        int                socketFd;
-        ClientState        state;
-        HttpParser         parser;
-        RequestHandler     handler;
-        // Bytes recebidos que feed() ainda nao consumiu, incluindo eventual
-        // inicio da requisicao seguinte. Remover apenas consumed bytes.
-        std::string        unreadBytes;
-        // Buffer mantido vivo durante todos os envios parciais.
-        SerializedResponse outgoing;
-        // send() deve usar bytes + bytesSent e size - bytesSent.
-        // Incrementar apenas pelo numero positivo devolvido por send().
-        // Ao atingir outgoing.bytes.size(), a resposta foi toda enviada.
-        std::size_t        bytesSent;
+    //     // Ponteiro nao proprietario, sempre valido; nao apagar nem substituir.
+    //     const ServerConfig* config;
+    //     // Ligacao TCP com o cliente; nao confundir com cgi.socketFd.
+    //     int                socketFd;
+    //     ClientState        state;
+    //     HttpParser         parser;
+    //     RequestHandler     handler;
+    //     // Bytes recebidos que feed() ainda nao consumiu, incluindo eventual
+    //     // inicio da requisicao seguinte. Remover apenas consumed bytes.
+    //     std::string        unreadBytes;
+    //     // Buffer mantido vivo durante todos os envios parciais.
+    //     SerializedResponse outgoing;
+    //     // send() deve usar bytes + bytesSent e size - bytesSent.
+    //     // Incrementar apenas pelo numero positivo devolvido por send().
+    //     // Ao atingir outgoing.bytes.size(), a resposta foi toda enviada.
+    //     std::size_t        bytesSent;
 
-        CgiJob             cgi;
-        // Copia do corpo descodificado a enviar ao stdin do CGI.
-        // Mesmo um corpo vazio exige shutdown(cgi.socketFd, SHUT_WR) para EOF.
-        std::string        cgiInput;
-        // Progresso independente de bytesSent: refere-se ao socket CGI,
-        // enquanto bytesSent refere-se a resposta enviada ao cliente TCP.
-        std::size_t        cgiBytesSent;
-        // Inicialmente false; true apos shutdown(SHUT_WR) bem-sucedido.
-        // Repor a false ao preparar um novo CGI.
-        bool               cgiInputClosed;
+    //     CgiJob             cgi;
+    //     // Copia do corpo descodificado a enviar ao stdin do CGI.
+    //     // Mesmo um corpo vazio exige shutdown(cgi.socketFd, SHUT_WR) para EOF.
+    //     std::string        cgiInput;
+    //     // Progresso independente de bytesSent: refere-se ao socket CGI,
+    //     // enquanto bytesSent refere-se a resposta enviada ao cliente TCP.
+    //     std::size_t        cgiBytesSent;
+    //     // Inicialmente false; true apos shutdown(SHUT_WR) bem-sucedido.
+    //     // Repor a false ao preparar um novo CGI.
+    //     bool               cgiInputClosed;
 
-        // Registar cgi.socketFd uma unica vez no poll(). Monitorizar POLLOUT
-        // apenas enquanto houver bytes por enviar e !cgiInputClosed.
-        // Monitorizar POLLIN ate EOF, inclusive durante o envio do corpo.
-        // A prontidao do poll nao garante transferencia completa: guardar
-        // sempre o progresso e regressar ao event loop quando necessario.
-        // Para keep-alive, apos o envio preparar novo estado de requisicao,
-        // incluindo parser/handler, preservando os bytes ainda nao consumidos.
-        // Participante 1 possui/fecha o socket TCP e o socket CGI recebido.
-        // FDs inativos: -1; pid inativo: -1; contadores iniciais: 0.
-        // Remove FDs do poll antes de fechar e marca-os como -1.
-        // Ao terminar o corpo, executar shutdown(cgi.socketFd, SHUT_WR)
-        // uma unica vez e retirar POLLOUT; manter o socket para ler a saida.
-        // Fechar o socket CGI uma unica vez quando terminar a comunicacao
-        // ou ao cancelar; shutdown(SHUT_WR) nao liberta o descritor.
-        // Recolhe o filho com waitpid(WNOHANG), sem bloquear o event loop.
-        // Em cancelamento/timeout/desconexao, termina e recolhe o filho.
-        // O participante 1 controla prazos de leitura, CGI e envio.
-        // Timeout CGI e notificado por onCgiFailure(CGI_TIMEOUT).
-        // Sockets TCP (incluindo listeners) e sockets CGI usam o mesmo poll().
-        // Leitura/escrita exige prontidao indicada previamente pelo poll;
-        // nao consultar errno para decidir comportamento apos essas operacoes.
-        // Arquivos regulares dispensam notificacoes de prontidao.
+    //     // Registar cgi.socketFd uma unica vez no poll(). Monitorizar POLLOUT
+    //     // apenas enquanto houver bytes por enviar e !cgiInputClosed.
+    //     // Monitorizar POLLIN ate EOF, inclusive durante o envio do corpo.
+    //     // A prontidao do poll nao garante transferencia completa: guardar
+    //     // sempre o progresso e regressar ao event loop quando necessario.
+    //     // Para keep-alive, apos o envio preparar novo estado de requisicao,
+    //     // incluindo parser/handler, preservando os bytes ainda nao consumidos.
+    //     // Participante 1 possui/fecha o socket TCP e o socket CGI recebido.
+    //     // FDs inativos: -1; pid inativo: -1; contadores iniciais: 0.
+    //     // Remove FDs do poll antes de fechar e marca-os como -1.
+    //     // Ao terminar o corpo, executar shutdown(cgi.socketFd, SHUT_WR)
+    //     // uma unica vez e retirar POLLOUT; manter o socket para ler a saida.
+    //     // Fechar o socket CGI uma unica vez quando terminar a comunicacao
+    //     // ou ao cancelar; shutdown(SHUT_WR) nao liberta o descritor.
+    //     // Recolhe o filho com waitpid(WNOHANG), sem bloquear o event loop.
+    //     // Em cancelamento/timeout/desconexao, termina e recolhe o filho.
+    //     // O participante 1 controla prazos de leitura, CGI e envio.
+    //     // Timeout CGI e notificado por onCgiFailure(CGI_TIMEOUT).
+    //     // Sockets TCP (incluindo listeners) e sockets CGI usam o mesmo poll().
+    //     // Leitura/escrita exige prontidao indicada previamente pelo poll;
+    //     // nao consultar errno para decidir comportamento apos essas operacoes.
+    //     // Arquivos regulares dispensam notificacoes de prontidao.
 
-    private:
-        ClientContext(const ClientContext&);
-        ClientContext& operator=(const ClientContext&);
-    };
+    // private:
+    //     ClientContext(const ClientContext&);
+    //     ClientContext& operator=(const ClientContext&);
+    // };
 }
 
 #endif

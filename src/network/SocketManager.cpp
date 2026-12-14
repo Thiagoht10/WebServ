@@ -48,7 +48,13 @@ namespace webserv
             if (socket->getType() == LISTENING_SOCKET)
                 _lisSockets.insert(std::make_pair(socket->getFd(), dynamic_cast<ListeningSocket*>(socket)));
             else if (socket->getType() == CLIENT_SOCKET)
+            {
+                if (_cliSockets.size() >= CLIENTS_HARD_LIMIT)
+                    throw std::runtime_error("too many clients");
                 _cliSockets.insert(std::make_pair(socket->getFd(), dynamic_cast<ClientSocket*>(socket)));
+                if (_cliSockets.size() >= CLIENTS_SOFT_LIMIT)
+                    dynamic_cast<ClientSocket*>(socket)->makeError(*this, 429);
+            }
             else if (socket->getType() == CGI_SOCKET)
                 _cgiSockets.insert(std::make_pair(dynamic_cast<CGISocket*>(socket)->getPid(), dynamic_cast<CGISocket*>(socket)));
         }
@@ -66,11 +72,10 @@ namespace webserv
         else if (socket->getType() == CLIENT_SOCKET)
             _cliSockets.erase(socket->getFd());
         else if (socket->getType() == CGI_SOCKET)
-            _cgiSockets.erase(socket->getFd());
+            _cgiSockets.erase(dynamic_cast<CGISocket*>(socket)->getPid());
     }
     int SocketManager::modSocket(int fd, epoll_event *event)
         {return (epoll_ctl(_epollfd, EPOLL_CTL_MOD, fd, event));}
-    bool SocketManager::empty() {return (_lisSockets.empty() && _cliSockets.empty() &&_cgiSockets.empty());}
     void SocketManager::addToDestroy(ASocket* socket)
     {
         try
@@ -88,6 +93,8 @@ namespace webserv
         }
         _toDestroy.clear();
     }
+    bool SocketManager::isEmpty()
+        {return (_lisSockets.empty() && _cliSockets.empty() &&_cgiSockets.empty());}
 
     void SocketManager::create_lis_sockets(std::vector<ServerConfig> &serversConfigs)
     {
@@ -113,26 +120,37 @@ namespace webserv
 
     void SocketManager::handleEvents()
     {
-        static struct epoll_event   events[10];
+        static struct epoll_event   events[EVENTS_PER_LOOP];
         webserv::ASocket*           socket;
         int                         n;
-
-        if ((n = epoll_wait(_epollfd, events, 10, -1)) == -1)
+    
+        if ((n = epoll_wait(_epollfd, events, EVENTS_PER_LOOP, -1)) == -1)
         {
             if (errno != EINTR)
-                throw std::runtime_error("Epoll_wait error: " + std::string(strerror(errno)));
-            std::cerr << "Epoll_wait Interrupted" << std::endl;
+                throw CriticalException("Epoll_wait error: " + std::string(strerror(errno)));
             return ;
         }
         for (int i = 0; i < n; i++)
         {
-            socket = static_cast<webserv::ASocket*>(events[i].data.ptr);
-            socket->handleEvent(*this, events[i].events);
+            try
+            {
+                socket = static_cast<webserv::ASocket*>(events[i].data.ptr);
+                socket->handleEvent(*this, events[i].events);
+            }
+            catch (const MessageException& e)
+                {std::cerr << "handle_event: " << e.what() << std::endl;}
+            catch (const MemoryException& e)
+            {
+                std::cerr << "handle_event: " << e.what() << std::endl;
+                //memoryCleanup();
+            }
+            catch (const CriticalException& e)
+                {throw CriticalException("handle_event: " + std::string(e.what()));}
         }
         flush();
         if (_sigChld) deal_sigChld();
-    }
 
+    }
 
     void SocketManager::handle_sigChld(int sig) {(void)sig; _sigChld = 1;}
     void SocketManager::deal_sigChld()
@@ -144,8 +162,21 @@ namespace webserv
         _sigChld = 0;
         while ((result = waitpid(-1, &status, WNOHANG)) > 0)
             if ((it = _cgiSockets.find(result)) != _cgiSockets.end())
-                it->second->onExit(status);
+                it->second->onExit(*this, status);
     }
+
+    SocketManager::MessageException::MessageException(const std::string& msg)
+        : std::runtime_error(msg) {}
+    SocketManager::MemoryException::MemoryException(const std::string& msg)
+        : std::runtime_error(msg) {}
+    SocketManager::CriticalException::CriticalException(const std::string& msg)
+        : std::runtime_error(msg) {}
+	const char *SocketManager::MessageException::what() const throw()
+        {return std::runtime_error::what();}
+	const char *SocketManager::MemoryException::what() const throw()
+        {return std::runtime_error::what();}
+	const char *SocketManager::CriticalException::what() const throw()
+        {return std::runtime_error::what();}
 
     std::ostream & SocketManager::print(std::ostream & o) const
     {

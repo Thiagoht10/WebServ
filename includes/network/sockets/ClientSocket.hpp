@@ -10,13 +10,14 @@
 namespace webserv
 {
     class CGISocket;
-    // enum ClientState
-    // {
-    //     CLIENT_READING_REQUEST,
-    //     CLIENT_PROCESSING_REQUEST,
-    //     CLIENT_WAITING_CGI,
-    //     CLIENT_WRITING_RESPONSE
-    // };
+    enum ClientState
+    {
+        CLIENT_READING_REQUEST,
+        CLIENT_PROCESSING_REQUEST,
+        CLIENT_WAITING_CGI,
+        CLIENT_WRITING_RESPONSE,
+        CLIENT_CLOSING
+    };
 
     class ClientSocket : public ASocket
     {
@@ -55,6 +56,7 @@ namespace webserv
 
         void changeState(SocketManager &manager, ClientState state);
         void throwSocketError(SocketManager &manager, std::string msg);
+        void makeError(SocketManager &manager, int statusCode);
         void finish(SocketManager &manager);
 
         std::ostream & print(std::ostream & o) const;
