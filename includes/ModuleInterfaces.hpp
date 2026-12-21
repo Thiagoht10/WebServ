@@ -308,12 +308,11 @@ namespace webserv
     public:
         // Usa tambem a requisicao para decidir persistencia e regras HTTP.
         // Nao envia nada: devolve os bytes completos para o buffer de saida.
-        SerializedResponse build(const HttpRequest& request,
-                                 const ResponseData& response) const;
+        SerializedResponse build(const HttpRequest& request, const ResponseData& response) const;
         // Permite responder mesmo se o parser nao conseguiu construir uma
         // HttpRequest valida. O codigo fornecido deve ser um erro HTTP.
-        SerializedResponse buildError(int statusCode,
-                                      bool closeConnection) const;
+        SerializedResponse buildError(int statusCode, bool closeConnection) const;
+        std::string getErrorPage(int statusCode) const;
         // Erro com conteudo escolhido por makeError(), sem HttpRequest
         // valida. Respeita closeConnection e normaliza o enquadramento HTTP.
         SerializedResponse buildError(const ResponseData& response) const;
